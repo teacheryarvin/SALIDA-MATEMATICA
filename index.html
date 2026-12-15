@@ -1,0 +1,2389 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistema de Registro y Análisis - Evaluación Diagnóstica de Matemática (1.° a 5.° Secundaria - MINEDU)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js para gráficos estadísticos -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- SheetJS (xlsx) para importar/exportar Excel real -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    /* Estilos de tabla estilo Excel con encabezados fijos */
+    .excel-table-wrapper {
+      max-height: 64vh;
+      overflow: auto;
+      border: 1px solid #cbd5e1;
+      border-radius: 0.75rem;
+      background: #ffffff;
+    }
+    .excel-table th {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .excel-table th.sticky-col-1,
+    .excel-table td.sticky-col-1 {
+      position: sticky;
+      left: 0;
+      z-index: 15;
+    }
+    .excel-table th.sticky-col-2,
+    .excel-table td.sticky-col-2 {
+      position: sticky;
+      left: 44px;
+      z-index: 15;
+    }
+    .excel-table th.sticky-col-1,
+    .excel-table th.sticky-col-2 {
+      z-index: 30;
+    }
+    /* Selectores de celda compactos */
+    .cell-select {
+      appearance: none;
+      -webkit-appearance: none;
+      text-align: center;
+      text-align-last: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .cell-select:focus {
+      outline: 2px solid #2563eb;
+      outline-offset: -2px;
+    }
+    /* Scrollbar limpio */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #e2e8f0;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+    /* Slicers estilo Excel */
+    .slicer-btn {
+      transition: all 0.12s ease;
+    }
+    .slicer-btn.active {
+      background-color: #1d4ed8;
+      color: #ffffff;
+      border-color: #1e40af;
+      font-weight: 600;
+    }
+    .slicer-btn.inactive {
+      background-color: #eff6ff;
+      color: #1e3a8a;
+      border-color: #bfdbfe;
+      opacity: 0.72;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Barra Superior Institucional MINEDU / Refuerzo Escolar -->
+  <header class="bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white shadow-lg no-print">
+    <div class="max-w-[1600px] mx-auto px-4 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6 text-emerald-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-red-600 text-white">MINEDU · Refuerzo Escolar</span>
+            <span class="text-xs text-blue-200 font-medium">RVM N.° 094-2025-MINEDU · Etapa de Cierre</span>
+          </div>
+          <h1 id="headerTitleGrade" class="text-lg sm:text-xl font-extrabold tracking-tight text-white mt-0.5">
+            Evaluación Diagnóstica de Matemática — 1.<sup>er</sup> Grado de Secundaria
+          </h1>
+        </div>
+      </div>
+
+      <!-- Acciones Rápidas Globales -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnOpenRubric" onclick="openRubricModal()" class="px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          Matriz, Claves y Rúbricas (32 ítems)
+        </button>
+        <button onclick="exportFullExcel()" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm flex items-center gap-1.5 shadow transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          Exportar Excel (.xlsx)
+        </button>
+      </div>
+    </div>
+
+    <!-- Barra de Configuración de IE, Grado y Sección -->
+    <div class="bg-slate-800/90 border-t border-slate-700/80">
+      <div class="max-w-[1600px] mx-auto px-4 py-2.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-end">
+        <div class="lg:col-span-3">
+          <label class="block text-[11px] font-semibold text-slate-300 uppercase">Grado</label>
+          <select id="gradeSelect" onchange="onGradeSectionChange()" class="mt-0.5 w-full px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-600 text-white text-xs sm:text-sm font-semibold focus:border-blue-400 focus:outline-none">
+            <option value="1°" selected>1.° Grado Secundaria</option>
+            <option value="2°">2.° Grado Secundaria</option>
+            <option value="3°">3.° Grado Secundaria</option>
+            <option value="4°">4.° Grado Secundaria</option>
+            <option value="5°">5.° Grado Secundaria</option>
+          </select>
+        </div>
+        <div class="lg:col-span-3">
+          <label class="block text-[11px] font-semibold text-slate-300 uppercase">Sección</label>
+          <div class="flex gap-1 mt-0.5">
+            <select id="sectionSelect" onchange="onGradeSectionChange()" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-600 text-white text-xs sm:text-sm font-semibold focus:border-blue-400 focus:outline-none">
+              <option value="A">Sección A</option>
+              <option value="B">Sección B</option>
+              <option value="C">Sección C</option>
+              <option value="D">Sección D</option>
+              <option value="E">Sección E</option>
+            </select>
+          </div>
+        </div>
+        <div class="lg:col-span-6 flex flex-wrap items-center gap-1.5 justify-start lg:justify-end">
+          <span id="fbStatus" class="text-[11px] font-semibold text-slate-300 mr-auto">⏳ Conectando…</span>
+          <button onclick="generarTabla()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition">Generar tabla (lista del colegio)</button>
+          <button onclick="document.getElementById('inputListaTodo').click()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition">Importar lista completa (Excel)</button>
+          <input type="file" id="inputListaTodo" accept=".xlsx,.xls,.csv" class="hidden" onchange="importarListaCompleta(event)" />
+          <button onclick="openImportModal()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs flex items-center gap-1.5 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            Cargar Estudiantes / Excel
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navegación de Pestañas (Idéntica a las Hojas del Excel Oficial) -->
+    <nav class="bg-slate-950/70 border-t border-slate-800">
+      <div class="max-w-[1600px] mx-auto px-4 flex overflow-x-auto gap-1 py-1.5">
+        <button id="tab-btn-registro" onclick="switchTab('registro')" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap bg-blue-600 text-white shadow">
+          1. Registro de Respuestas (Hoja 2)
+        </button>
+        <button id="tab-btn-resultado1" onclick="switchTab('resultado1')" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap text-slate-300 hover:bg-slate-800">
+          2. Resultado 1: Por Competencia
+        </button>
+        <button id="tab-btn-resultado2" onclick="switchTab('resultado2')" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap text-slate-300 hover:bg-slate-800">
+          3. Resultado 2: Capacidades y Desempeños
+        </button>
+        <button id="tab-btn-resultado3" onclick="switchTab('resultado3')" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap text-slate-300 hover:bg-slate-800">
+          4. Resultado 3: Tabla Dinámica (Filtros)
+        </button>
+        <button id="tab-btn-simon" onclick="switchTab('simon')" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap text-slate-300 hover:bg-slate-800">
+          5. Reporte SIMON (Etapa 3)
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Toast / Notificación no intrusiva -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Contenedor Principal -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 py-5">
+
+    <!-- KPIs Rápidos de la Sección Actual -->
+    <section id="kpiBar" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-5">
+      <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-sm">
+        <p class="text-[11px] font-bold text-slate-500 uppercase">Aula Seleccionada</p>
+        <p id="kpiAula" class="text-lg font-extrabold text-slate-900 mt-0.5">1.° Sec. — "A"</p>
+        <p id="kpiTotalEst" class="text-xs text-blue-600 font-semibold mt-0.5">0 estudiantes</p>
+      </div>
+      <div class="bg-white rounded-xl p-3.5 border border-emerald-200 shadow-sm">
+        <p class="text-[11px] font-bold text-emerald-700 uppercase">Correctas / Adecuadas</p>
+        <p id="kpiAdecuadas" class="text-lg font-extrabold text-emerald-600 mt-0.5">0 <span class="text-xs font-semibold">(0%)</span></p>
+        <p class="text-[11px] text-slate-500 mt-0.5">Logro esperado del ítem</p>
+      </div>
+      <div class="bg-white rounded-xl p-3.5 border border-amber-200 shadow-sm">
+        <p class="text-[11px] font-bold text-amber-700 uppercase">Parciales (Abiertas)</p>
+        <p id="kpiParciales" class="text-lg font-extrabold text-amber-600 mt-0.5">0 <span class="text-xs font-semibold">(0%)</span></p>
+        <p class="text-[11px] text-slate-500 mt-0.5">En proceso de logro</p>
+      </div>
+      <div class="bg-white rounded-xl p-3.5 border border-rose-200 shadow-sm">
+        <p class="text-[11px] font-bold text-rose-700 uppercase">Incorrectas / Inadecuadas</p>
+        <p id="kpiInadecuadas" class="text-lg font-extrabold text-rose-600 mt-0.5">0 <span class="text-xs font-semibold">(0%)</span></p>
+        <p class="text-[11px] text-slate-500 mt-0.5">Requiere retroalimentación</p>
+      </div>
+      <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-sm">
+        <p class="text-[11px] font-bold text-slate-500 uppercase">Sin Respuesta (SR)</p>
+        <p id="kpiSinResp" class="text-lg font-extrabold text-slate-700 mt-0.5">0 <span class="text-xs font-semibold">(0%)</span></p>
+        <p class="text-[11px] text-slate-500 mt-0.5">Cerradas + Abiertas en blanco</p>
+      </div>
+      <div class="bg-white rounded-xl p-3.5 border border-indigo-200 shadow-sm">
+        <p class="text-[11px] font-bold text-indigo-700 uppercase">Previo al Grado (SIMON)</p>
+        <p id="kpiPrevioGrado" class="text-lg font-extrabold text-indigo-700 mt-0.5">0 <span class="text-xs font-semibold">est.</span></p>
+        <p class="text-[11px] text-slate-500 mt-0.5">Prioridad Refuerzo Escolar</p>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 1: REGISTRO DE RESPUESTAS (MATRIZ TIPO HOJA 2 DEL EXCEL)      -->
+    <!-- ===================================================================== -->
+    <div id="view-registro" class="tab-view space-y-4">
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div>
+          <h2 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+            <span>Registro de Respuestas por Estudiante — Área de Matemática</span>
+            <span id="badgeNumPreguntas" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">32 Preguntas</span>
+          </h2>
+          <p class="text-xs text-slate-600 mt-0.5">
+            Selecciona la alternativa marcada (<span class="font-bold">A, B, C, D</span>) en las preguntas cerradas o la valoración (<span class="font-bold">ADECUADA, PARCIAL, INADECUADA</span>) en las abiertas. El sistema califica automáticamente en tiempo real.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openSingleStudentForm()" class="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+            Formulario Individual (Estilo Excel)
+          </button>
+          <button onclick="addEmptyStudentRow()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs flex items-center gap-1.5 transition">
+            + Agregar Fila
+          </button>
+          <button onclick="askClearSection()" class="px-3 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-xs transition">
+            Limpiar Sección
+          </button>
+        </div>
+      </div>
+
+      <!-- Leyenda visual rápida -->
+      <div class="flex flex-wrap items-center gap-3 text-xs bg-white px-4 py-2.5 rounded-xl border border-slate-200">
+        <span class="font-bold text-slate-700">Leyenda de celdas:</span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-blue-800 font-semibold">
+          <span class="w-2 h-2 rounded-full bg-blue-600"></span> Pregunta Cerrada (A/B/C/D)
+        </span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-purple-50 border border-purple-200 text-purple-800 font-semibold">
+          <span class="w-2 h-2 rounded-full bg-purple-600"></span> Pregunta Abierta / Rúbrica
+        </span>
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">✓ Correcta / Adecuada</span>
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">◐ Parcial</span>
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">✗ Incorrecta / Inadecuada</span>
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold">— Sin respuesta</span>
+      </div>
+
+      <!-- Tabla Matriz Principal -->
+      <div class="excel-table-wrapper shadow-sm">
+        <table class="excel-table w-full border-collapse text-xs">
+          <thead id="matrixTableHead"></thead>
+          <tbody id="matrixTableBody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 2: RESULTADO 1 POR COMPETENCIA (GRÁFICOS RADIAL Y BARRAS)     -->
+    <!-- ===================================================================== -->
+    <div id="view-resultado1" class="tab-view hidden space-y-5">
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+        <h2 class="text-base font-extrabold text-slate-900">Resultado 1: Desempeño Global por Competencia Matemática</h2>
+        <p class="text-xs text-slate-600 mt-0.5">
+          Consolidado porcentual y numérico de las 4 competencias del CNEB diferenciando preguntas cerradas y preguntas abiertas (Orientaciones MINEDU).
+        </p>
+      </div>
+
+      <!-- 3 Gráficos Principales de Resultado 1 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Gráfico Radar (Fondo oscuro como el Excel oficial) -->
+        <div class="lg:col-span-4 bg-slate-900 text-white rounded-xl p-4 shadow-md flex flex-col justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-center text-slate-100">Respuestas totales de las Competencias</h3>
+            <p class="text-[11px] text-center text-slate-400 mt-0.5">Comparativo porcentual global (%)</p>
+          </div>
+          <div class="relative h-72 w-full my-2">
+            <canvas id="chartRadarCompetencias"></canvas>
+          </div>
+          <p class="text-[11px] text-slate-400 text-center">
+            Incluye respuestas Adecuadas/Correctas/Parciales vs. Inadecuadas/Incorrectas y Sin Respuesta.
+          </p>
+        </div>
+
+        <!-- Gráfico Barras Preguntas Cerradas -->
+        <div class="lg:col-span-4 bg-white rounded-xl p-4 border border-slate-200 shadow-sm flex flex-col justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-center text-slate-800">Respuestas totales cerradas por competencia</h3>
+            <p id="subCerradasCount" class="text-[11px] text-center text-slate-500 mt-0.5">Ítems de opción múltiple (Correcta / Incorrecta / SR)</p>
+          </div>
+          <div class="relative h-72 w-full my-2">
+            <canvas id="chartBarrasCerradas"></canvas>
+          </div>
+        </div>
+
+        <!-- Gráfico Barras Preguntas Abiertas -->
+        <div class="lg:col-span-4 bg-white rounded-xl p-4 border border-slate-200 shadow-sm flex flex-col justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-center text-slate-800">Respuestas totales abiertas por competencia</h3>
+            <p id="subAbiertasCount" class="text-[11px] text-center text-slate-500 mt-0.5">Ítems abiertos/dicotómicos (Adecuada / Parcial / Inadecuada / SR)</p>
+          </div>
+          <div class="relative h-72 w-full my-2">
+            <canvas id="chartBarrasAbiertas"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabla Estadística Resumen por Competencia -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200">
+          <h3 class="text-sm font-bold text-slate-800">Cuadro Resumen Estadístico por Competencia</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-slate-800 text-white">
+              <tr>
+                <th class="p-3">Competencia Matemática</th>
+                <th class="p-3 text-center">Preguntas Asociadas</th>
+                <th class="p-3 text-center bg-emerald-900/60">Adecuada / Correcta</th>
+                <th class="p-3 text-center bg-amber-900/60">Parcial (Abiertas)</th>
+                <th class="p-3 text-center bg-rose-900/60">Inadecuada / Incorrecta</th>
+                <th class="p-3 text-center bg-slate-700">Sin Respuesta</th>
+                <th class="p-3 text-center">% Logro (Adec.+Parc.)</th>
+              </tr>
+            </thead>
+            <tbody id="tableCompetenciasResumen" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 3: RESULTADO 2 POR CAPACIDADES Y DESEMPEÑOS                   -->
+    <!-- ===================================================================== -->
+    <div id="view-resultado2" class="tab-view hidden space-y-5">
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+        <h2 id="titleResultado2" class="text-base font-extrabold text-slate-900">Resultado 2: Análisis por Capacidades y Desempeños (32 Preguntas)</h2>
+        <p class="text-xs text-slate-600 mt-0.5">
+          Identifica las capacidades y desempeños específicos que requieren mayor acompañamiento y refuerzo escolar en el aula.
+        </p>
+      </div>
+
+      <!-- 4 Gráficos por Capacidad (uno por cada Competencia) -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+          <h3 class="text-xs font-extrabold text-blue-900 uppercase mb-2">1. Resuelve problemas de Cantidad (Por Capacidad)</h3>
+          <div class="h-64"><canvas id="chartCapCantidad"></canvas></div>
+        </div>
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+          <h3 class="text-xs font-extrabold text-emerald-900 uppercase mb-2">2. Resuelve problemas de Regularidad, equivalencia y cambio</h3>
+          <div class="h-64"><canvas id="chartCapRegularidad"></canvas></div>
+        </div>
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+          <h3 class="text-xs font-extrabold text-purple-900 uppercase mb-2">3. Resuelve problemas de Forma, movimiento y localización</h3>
+          <div class="h-64"><canvas id="chartCapForma"></canvas></div>
+        </div>
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+          <h3 class="text-xs font-extrabold text-amber-900 uppercase mb-2">4. Resuelve problemas de Gestión de datos e incertidumbre</h3>
+          <div class="h-64"><canvas id="chartCapGestion"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Tabla Detallada de las Preguntas / Desempeños -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold text-slate-800">Diagnóstico Detallado por Pregunta, Capacidad y Desempeño</h3>
+          <span id="subDesempenosRange" class="text-xs text-slate-500">Ordenado de P1 a P32 según Matriz Oficial MINEDU</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-slate-800 text-white">
+              <tr>
+                <th class="p-2.5 text-center w-14">Ítem</th>
+                <th class="p-2.5">Situación</th>
+                <th class="p-2.5">Competencia</th>
+                <th class="p-2.5">Capacidad</th>
+                <th class="p-2.5">Desempeño Evaluado</th>
+                <th class="p-2.5 text-center">Clave</th>
+                <th class="p-2.5 text-center bg-emerald-900/50">Logrado</th>
+                <th class="p-2.5 text-center bg-amber-900/50">Parcial</th>
+                <th class="p-2.5 text-center bg-rose-900/50">Inadec./Inc.</th>
+                <th class="p-2.5 text-center">SR</th>
+                <th class="p-2.5 text-center">% Acierto</th>
+              </tr>
+            </thead>
+            <tbody id="tableDesempenosBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 4: RESULTADO 3 TABLA DINÁMICA CON SEGMENTADORES (SLICERS)     -->
+    <!-- ===================================================================== -->
+    <div id="view-resultado3" class="tab-view hidden space-y-4">
+      <div class="bg-gradient-to-r from-blue-900 to-indigo-900 text-white rounded-xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="text-base font-extrabold">Resultado 3: Reporte Dinámico Individualizado (Estudiante × Ítem × Desempeño)</h2>
+          <p class="text-xs text-blue-200">Usa los segmentadores de datos (estilo Excel) para filtrar y cruzar información por estudiante, competencia, capacidad, pregunta o valoración.</p>
+        </div>
+        <button onclick="resetSlicers()" class="px-3.5 py-2 rounded-lg bg-white text-blue-950 font-bold text-xs hover:bg-blue-50 transition shrink-0">
+          Borrar Todos los Filtros
+        </button>
+      </div>
+
+      <!-- Panel de Segmentadores (Slicers) -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-3">
+        <!-- Segmentador Estudiante -->
+        <div class="lg:col-span-4 bg-white rounded-xl p-3 border border-blue-200 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-extrabold text-blue-950 uppercase">Estudiante</span>
+            <button onclick="clearSingleSlicer('student')" class="text-[11px] text-blue-600 hover:underline font-semibold">Todos</button>
+          </div>
+          <div id="slicerStudent" class="grid grid-cols-4 sm:grid-cols-5 gap-1 max-h-36 overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- Segmentador Competencia -->
+        <div class="lg:col-span-4 bg-white rounded-xl p-3 border border-blue-200 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-extrabold text-blue-950 uppercase">Competencia</span>
+            <button onclick="clearSingleSlicer('competencia')" class="text-[11px] text-blue-600 hover:underline font-semibold">Todas</button>
+          </div>
+          <div id="slicerCompetencia" class="flex flex-col gap-1 max-h-36 overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- Segmentador Capacidad -->
+        <div class="lg:col-span-4 bg-white rounded-xl p-3 border border-blue-200 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-extrabold text-blue-950 uppercase">Capacidad</span>
+            <button onclick="clearSingleSlicer('capacidad')" class="text-[11px] text-blue-600 hover:underline font-semibold">Todas</button>
+          </div>
+          <div id="slicerCapacidad" class="flex flex-col gap-1 max-h-36 overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- Segmentador Valoración (RESP TOTAL) -->
+        <div class="lg:col-span-3 bg-white rounded-xl p-3 border border-blue-200 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-extrabold text-blue-950 uppercase">Valoración (RESP TOTAL)</span>
+            <button onclick="clearSingleSlicer('valoracion')" class="text-[11px] text-blue-600 hover:underline font-semibold">Todas</button>
+          </div>
+          <div id="slicerValoracion" class="flex flex-col gap-1"></div>
+        </div>
+
+        <!-- Segmentador Pregunta -->
+        <div class="lg:col-span-9 bg-white rounded-xl p-3 border border-blue-200 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span id="slicerPreguntaTitle" class="text-xs font-extrabold text-blue-950 uppercase">Pregunta (P1 – P32)</span>
+            <button onclick="clearSingleSlicer('pregunta')" class="text-[11px] text-blue-600 hover:underline font-semibold">Todas</button>
+          </div>
+          <div id="slicerPregunta" class="grid grid-cols-8 sm:grid-cols-16 gap-1"></div>
+        </div>
+      </div>
+
+      <!-- Tabla Dinámica Filtrada -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-2.5 bg-slate-100 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <span id="pivotCountLabel" class="text-xs font-bold text-slate-700">Mostrando 0 registros</span>
+          <span class="text-[11px] text-slate-500">Se muestran hasta 500 filas en pantalla (usa los filtros arriba para acotar).</span>
+        </div>
+        <div class="overflow-x-auto max-h-[52vh]">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-slate-800 text-white sticky top-0">
+              <tr>
+                <th class="p-2.5">N.°</th>
+                <th class="p-2.5">Estudiante</th>
+                <th class="p-2.5 text-center">Pregunta</th>
+                <th class="p-2.5">Situación</th>
+                <th class="p-2.5">Competencia</th>
+                <th class="p-2.5">Capacidad</th>
+                <th class="p-2.5">Desempeño</th>
+                <th class="p-2.5 text-center">Resp. Esperada</th>
+                <th class="p-2.5 text-center">Marcó</th>
+                <th class="p-2.5 text-center">Valoración</th>
+              </tr>
+            </thead>
+            <tbody id="pivotTableBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PESTAÑA 5: REPORTE SIMON (ETAPA 3 - REFUERZO ESCOLAR)                 -->
+    <!-- ===================================================================== -->
+    <div id="view-simon" class="tab-view hidden space-y-5">
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-base font-extrabold text-slate-900">Reporte para Sistema SIMON — Instrumento 534 (Refuerzo Escolar)</h2>
+          <p class="text-xs text-slate-600 mt-0.5">
+            Consolidado institucional requerido por el directivo para reportar estudiantes evaluados y estudiantes identificados <strong>Previo al grado</strong>.
+          </p>
+        </div>
+        <div class="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-lg border border-slate-200">
+          <label class="text-xs font-bold text-slate-700">Umbral "Previo al grado" (&lt; % logro):</label>
+          <select id="simonThresholdSelect" onchange="recalculateAll()" class="px-2 py-1 rounded border border-slate-300 text-xs font-bold bg-white">
+            <option value="50" selected>Menos de 50%</option>
+            <option value="60">Menos de 60%</option>
+            <option value="40">Menos de 40%</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Cuadro Oficial Horizontal SIMON -->
+      <div class="bg-white rounded-xl border-2 border-blue-900 shadow-md overflow-hidden">
+        <div class="bg-blue-900 text-white px-4 py-2.5 text-center font-extrabold text-xs sm:text-sm tracking-wide uppercase">
+          INFORMACIÓN PARA REPORTAR INST 534 SIMON — REFUERZO ESCOLAR (ÁREA: MATEMÁTICA)
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs sm:text-sm text-center border-collapse">
+            <thead class="bg-blue-50 text-blue-950 font-bold border-b border-blue-200">
+              <tr>
+                <th class="p-3 border-r border-blue-200">ÁREA</th>
+                <th class="p-3 border-r border-blue-200">GRADO</th>
+                <th class="p-3 border-r border-blue-200">SECCIÓN</th>
+                <th class="p-3 border-r border-blue-200">N.° de estudiantes que participaron en la evaluación diagnóstica</th>
+                <th class="p-3 bg-amber-100 text-amber-950">N.° de estudiantes ubicados PREVIO AL GRADO (Requieren Refuerzo)</th>
+              </tr>
+            </thead>
+            <tbody id="simonHorizontalBody" class="divide-y divide-slate-200 font-bold"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Consolidado de todas las secciones guardadas en el Grado actual -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <h3 id="simonAllSectionsTitle" class="text-sm font-bold text-slate-800">Consolidado General de la I.E. (Todas las secciones registradas en 1.° Secundaria)</h3>
+          <button onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-semibold hover:bg-slate-700 no-print">Imprimir Reporte</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-center border-collapse">
+            <thead class="bg-slate-800 text-white">
+              <tr>
+                <th class="p-2.5">Grado</th>
+                <th class="p-2.5">Sección</th>
+                <th class="p-2.5">Estudiantes Evaluados</th>
+                <th class="p-2.5">Nivel Esperado / Logrado</th>
+                <th class="p-2.5">Previo al Grado (Refuerzo)</th>
+                <th class="p-2.5">% Previo al Grado</th>
+              </tr>
+            </thead>
+            <tbody id="simonAllSectionsBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Nómina de Estudiantes Identificados para Refuerzo Escolar en la sección actual -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 bg-amber-50 border-b border-amber-200">
+          <h3 class="text-sm font-bold text-amber-950">Nómina de Estudiantes Priorizados para Refuerzo Escolar (Sección Actual)</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="bg-slate-800 text-white">
+              <tr>
+                <th class="p-2.5 text-center w-12">N.°</th>
+                <th class="p-2.5">Apellidos y Nombres</th>
+                <th class="p-2.5 text-center">Adecuadas / Correctas</th>
+                <th class="p-2.5 text-center">Parciales</th>
+                <th class="p-2.5 text-center">Incorrectas / Inadecuadas</th>
+                <th class="p-2.5 text-center">% Logro</th>
+                <th class="p-2.5">Competencias con mayor necesidad de refuerzo</th>
+              </tr>
+            </thead>
+            <tbody id="simonRefuerzoListBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 1: IMPORTAR ESTUDIANTES (PEGAR TEXTO O EXCEL)                     -->
+  <!-- ======================================================================= -->
+  <div id="importModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <h3 class="font-extrabold text-base">Cargar Lista de Estudiantes — <span id="importModalAulaLabel" class="text-emerald-400">1.° A</span></h3>
+        <button onclick="closeModal('importModal')" class="text-slate-400 hover:text-white text-xl font-bold">&times;</button>
+      </div>
+      <div class="p-5 space-y-4 text-xs sm:text-sm">
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 text-blue-900 text-xs">
+          <strong>Opción A (Desde Excel):</strong> Selecciona tu archivo <code>.xlsx</code> o <code>.csv</code> (puede ser tu nómina del SIAGIE o una plantilla exportada por este sistema).
+          <div class="mt-2">
+            <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" onchange="handleExcelUpload(event)" class="block w-full text-xs text-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-600 file:text-white hover:file:bg-blue-500 cursor-pointer"/>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-800 text-xs mb-1">Opción B (Copiar y pegar lista de nombres, uno por línea):</label>
+          <textarea id="pasteNamesTextarea" rows="7" placeholder="Ejemplo:&#10;ALARCON MENDOZA, Diego Alonso&#10;BENITES QUISPE, Valeria Sofia&#10;CASTILLO ROJAS, Mateo Sebastian" class="w-full p-3 rounded-xl border border-slate-300 text-xs font-mono focus:border-blue-500 focus:outline-none"></textarea>
+        </div>
+
+        <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-200">
+          <button onclick="closeModal('importModal')" class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs">Cancelar</button>
+          <button onclick="importFromTextarea(false)" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs">Agregar a la lista actual</button>
+          <button onclick="importFromTextarea(true)" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs">Reemplazar lista de la sección</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 2: FORMULARIO INDIVIDUAL DE REGISTRO (ESTILO VBA EXCEL MINEDU)    -->
+  <!-- ======================================================================= -->
+  <div id="singleFormModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-4xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-3.5 bg-indigo-950 text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-extrabold text-base">Formulario de Registro Rápido — Evaluación Diagnóstica</h3>
+          <p id="modalSubCountText" class="text-[11px] text-indigo-200">Ingresa o actualiza las 32 respuestas de un estudiante</p>
+        </div>
+        <button onclick="closeModal('singleFormModal')" class="text-indigo-200 hover:text-white text-xl font-bold">&times;</button>
+      </div>
+      <div class="p-4 bg-slate-100 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 uppercase">Seleccionar Estudiante</label>
+          <select id="modalStudentSelect" onchange="populateSingleFormFields()" class="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold"></select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 uppercase">Grado y Sección</label>
+          <input id="modalAulaDisplay" type="text" readonly class="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-200 text-xs font-bold text-slate-700" />
+        </div>
+        <div class="flex gap-2">
+          <button onclick="navigateModalStudent(-1)" class="flex-1 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold hover:bg-slate-50">← Anterior</button>
+          <button onclick="navigateModalStudent(1)" class="flex-1 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold hover:bg-slate-50">Siguiente →</button>
+        </div>
+      </div>
+      <div id="modalQuestionsGrid" class="p-4 overflow-y-auto grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-slate-50"></div>
+      <div class="px-5 py-3 bg-white border-t border-slate-200 flex justify-between items-center">
+        <span class="text-xs text-slate-500">Los cambios se aplican y califican al instante.</span>
+        <button onclick="closeModal('singleFormModal')" class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs">Listo / Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 3: MATRIZ OFICIAL, CLAVES Y RÚBRICAS DE CALIFICACIÓN (MINEDU)     -->
+  <!-- ======================================================================= -->
+  <div id="rubricModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-5xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h3 id="rubricModalTitle" class="font-extrabold text-base">Matriz Oficial, Claves y Criterios de Evaluación — Matemática 1.° Secundaria</h3>
+          <p class="text-[11px] text-slate-300">Extraído de Orientaciones para el registro y análisis de la prueba diagnóstica (MINEDU)</p>
+        </div>
+        <button onclick="closeModal('rubricModal')" class="text-slate-400 hover:text-white text-xl font-bold">&times;</button>
+      </div>
+      <div class="overflow-y-auto p-4">
+        <table class="w-full text-xs text-left border-collapse">
+          <thead class="bg-slate-800 text-white sticky top-0">
+            <tr>
+              <th class="p-2 text-center w-12">Ítem</th>
+              <th class="p-2">Situación</th>
+              <th class="p-2">Competencia y Capacidad</th>
+              <th class="p-2">Desempeño</th>
+              <th class="p-2 text-center w-24">Tipo</th>
+              <th class="p-2 w-64">Clave / Criterio de Calificación</th>
+            </tr>
+          </thead>
+          <tbody id="rubricModalBody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 4: CONFIRMACIÓN PERSONALIZADA (SIN USAR window.confirm)           -->
+  <!-- ======================================================================= -->
+  <div id="confirmModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+      <h3 id="confirmModalTitle" class="text-base font-extrabold text-slate-900">Confirmar acción</h3>
+      <p id="confirmModalText" class="text-xs sm:text-sm text-slate-600">¿Estás seguro?</p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('confirmModal')" class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs">Cancelar</button>
+        <button id="confirmModalYesBtn" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs">Sí, continuar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script>
+    // =========================================================================
+    // 1. MATRICES OFICIALES DE SECUNDARIA (MINEDU - 1°, 2°, 3°, 4° Y 5° GRADO)
+    // =========================================================================
+    const MATRIX_1RO = [
+      { num: 1, situation: "Diseño de banderines", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Traduce cantidades a expresiones numéricas", perf: "Selecciona un modelo y establece relaciones al resolver un problema que involucra la fracción como parte-todo", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Selecciona modelo B o C y divide en 3 piezas (2 piezas = 3/4 del total y una pieza = 8/5 de otra). INADECUADA: Selecciona modelo A o no cumple condiciones." },
+      { num: 2, situation: "Diseño de banderines", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Comunica su comprensión sobre relaciones algebraicas", perf: "Establece la correspondencia entre una representación y otra referida a la comprensión de la relación entre dos magnitudes en una condición de proporcionalidad", type: "CERRADA", key: "D", rubric: "Clave D: Eje X = Banderines modelo C (1, 2, 3, 4...); Eje Y = Ganchos (2, 4, 6, 8...)." },
+      { num: 3, situation: "Planificación de consumo de proteínas", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Traduce cantidades a expresiones numéricas", perf: "Establece relaciones entre datos y cantidades al resolver problemas que involucra operaciones con decimales y porcentaje", type: "CERRADA", key: "C", rubric: "Clave C: 75 kg × 2 g = 150 g proteína. 70% = 105 g (525 g carne de res); 30% = 45 g (500 g lentejas)." },
+      { num: 4, situation: "Planificación de consumo de proteínas", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Usa estrategias y procedimientos de estimación y cálculo", perf: "Evalúa un procedimiento, y de ser necesario corrige el procedimiento para dar solución a un problema referido a operaciones con decimales", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca NO y corrige la inversión de la fracción: 56 g × (100 g / 13 g) = 430,77 g de huevo. PARCIAL: Reconoce el error pero procedimiento incompleto." },
+      { num: 5, situation: "Planificación de consumo de proteínas", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Comunica su comprensión sobre los números y las operaciones", perf: "Relaciona expresiones equivalentes entre porcentajes, fracciones y decimales", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca únicamente 111/15 g (= 7,4 g). INADECUADA: Marca otras opciones." },
+      { num: 6, situation: "Planificación de consumo de proteínas", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Argumenta afirmaciones sobre las relaciones numéricas y las operaciones", perf: "Evalúa afirmaciones referidas a relaciones de orden en decimales", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca F (100,250 < 100,50) y V (Lentejas = 18 g >= 18 g). PARCIAL: Acierta 1 de 2." },
+      { num: 7, situation: "Masa corporal de Jóvenes", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Usa estrategias y procedimientos para recopilar y procesar datos", perf: "Realiza procedimientos para completar datos en una tabla de frecuencia de una situación con datos cuantitativos continuos", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Completa fi=(8,14,20,18,20), Fi=(8,22,42,60,80), hi%=(10%, 17.5%, 25%, 22.5%, 25%). PARCIAL: Completa correctamente solo fi o Fi." },
+      { num: 8, situation: "Análisis en un ciclista", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Usa estrategias y procedimientos para orientarse en el espacio", perf: "Emplea procedimientos que involucren propiedades de rectas paralelas cortadas por una secante para encontrar la medida de un ángulo en una situación dada", type: "CERRADA", key: "D", rubric: "Clave D: 180° - 62,5° = 117,5° por ángulos conjugados entre paralelas." },
+      { num: 9, situation: "Análisis en un ciclista", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Comunica su comprensión sobre las formas y relaciones geométricas", perf: "Interpreta el significado del ángulo a partir de una fuente de información", type: "CERRADA", key: "B", rubric: "Clave B: El ángulo de montaña (50°) resulta de elevar 20° respecto al de carretera (30°)." },
+      { num: 10, situation: "Análisis en un ciclista", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Argumenta afirmaciones sobre relaciones geométricas", perf: "Evalúa afirmaciones referidas a una situación que involucra ángulos y triángulos", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca F (el triángulo CDE puede ser rectángulo u obtusángulo según postura) y V (ángulo del hombro <= 90°). PARCIAL: 1 de 2." },
+      { num: 11, situation: "Venta de pasteles", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Usa estrategias y procedimientos para encontrar reglas generales", perf: "Realiza procedimientos para hallar valores relacionados a una expresión algebraica", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Pequeño(200, 500, 700), Mediano(240, 600, 840), Grande(300, 750, 1050), Industrial(600, 1500, 2100). PARCIAL: 3 valores correctos." },
+      { num: 12, situation: "Venta de pasteles", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Comunica su comprensión sobre relaciones algebraicas", perf: "Identifica la expresión referida a la interpretación de una expresión algebraica en una situación", type: "CERRADA", key: "D", rubric: "Clave D: En 3H + 2T (5 partes), H representa 3/5 = 60% y T representa 2/5 = 40%." },
+      { num: 13, situation: "Venta de pasteles", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Traduce datos y condiciones a expresiones algebraicas", perf: "Evalúa un modelo algebraico e identifica las modificaciones necesarias para representar un cambio en la situación planteada", type: "CERRADA", key: "B", rubric: "Clave B: A = (a + 2b + 7c)/10 asigna mayor peso (70%) al precio (c) manteniendo suma de coeficientes = 10." },
+      { num: 14, situation: "Venta de pasteles", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Comunica su comprensión sobre los números y las operaciones", perf: "Identifica la afirmación relacionada a la interpretación de gráficas que involucra la fracción como parte-todo", type: "CERRADA", key: "C", rubric: "Clave C: 3/6 kg de trigo respecto a 2/6 kg de camote equivale a la razón 3/2." },
+      { num: 15, situation: "Venta de pasteles", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Usa estrategias y procedimientos para encontrar reglas generales", perf: "Selecciona el procedimiento que resuelve un problema relacionado a ecuaciones", type: "CERRADA", key: "C", rubric: "Clave C: 15 + 105x = 960 -> 105x = 945 -> x = 9 pasteles." },
+      { num: 16, situation: "Venta de pasteles", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Argumenta afirmaciones sobre relaciones de cambio y equivalencia", perf: "Justifica la validez de afirmaciones referidas a una expresión algebraica en una situación", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca NO y justifica con ejemplos que si Q es la mitad de C (Q/C = 1/2), no alcanza para 2C + 5Q (requiere Q/C = 5/2). PARCIAL: Marca NO sin justificar." },
+      { num: 17, situation: "Ganancias de una tienda", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Traduce cantidades a expresiones numéricas", perf: "Establece relaciones entre datos y cantidades al resolver un problema que involucra operaciones con fracciones", type: "CERRADA", key: "B", rubric: "Clave B: 135 000 × (4/5)^3 = 135 000 × 64/125 = S/ 69 120." },
+      { num: 18, situation: "Ganancias de una tienda", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Argumenta afirmaciones sobre las relaciones numéricas y las operaciones", perf: "Justifica la validez de afirmaciones referidas a operaciones con fracciones en una situación", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca NO y justifica homogeneizando: 2/3 + 1/4 = 8/12 + 3/12 = 11/12 (no 3/7). PARCIAL: Reconoce fracciones pero no homogeneiza." },
+      { num: 19, situation: "Consumo de medicamentos", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Usa estrategias y procedimientos para encontrar reglas generales", perf: "Emplea procedimientos para resolver problemas que involucra relaciones de proporcionalidad en una situación", type: "CERRADA", key: "C", rubric: "Clave C: 85 kg × 20 mg = 1700 mg diarios; 1700 / 100 mg = 17 medidas de 5 ml." },
+      { num: 20, situation: "Consumo de medicamentos", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Comunica su comprensión sobre relaciones algebraicas", perf: "Interpreta un modelo referido a la relación de proporcionalidad y establece la correspondencia con su representación tabular", type: "CERRADA", key: "C", rubric: "Clave C: Dosis = Peso × 20 mg -> 55->1100, 63->1260, 75->1500, 92->1840." },
+      { num: 21, situation: "Consumo de medicamentos", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Comunica su comprensión de los conceptos estadísticos y probabilísticos", perf: "Identifica la afirmación relacionada a la interpretación de gráficos estadísticos", type: "CERRADA", key: "B", rubric: "Clave B: El grupo 45-54 tiene 40,20% en '1 medicamento consumido', la mayor proporción entre todos los grupos." },
+      { num: 22, situation: "Consumo de medicamentos", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Sustenta conclusiones o decisiones con base en la información obtenida", perf: "Justifica la validez de afirmaciones vinculadas a la interpretación de la información proporcionada en una gráfica estadística", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca NO y explica que la categoría '3 o más' es abierta/cualitativa ordinal y la media se afecta por valores extremos (mejor usar moda). PARCIAL: Marca NO sin justificar." },
+      { num: 23, situation: "Consumo de medicamentos", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Comunica su comprensión de los conceptos estadísticos y probabilísticos", perf: "Interpreta información de datos cualitativos y cuantitativos mostrado en un gráfico estadístico", type: "CERRADA", key: "C", rubric: "Clave C: Suma de 2 y 3+ medicamentos en 35-44 (12,9%), 45-54 (20,8%) y 55-64 (36,8%) = 70,5%." },
+      { num: 24, situation: "El control del Tráfico Aéreo", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Modela con formas geométricas y sus transformaciones", perf: "Establece relaciones entre datos y la ubicación de objetos, identificando el movimiento de estos", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Ubica C2 en (8, 4) y C3 en (16, 0) siguiendo el vector (+8, -4) por minuto. PARCIAL: Ubica al menos un punto correcto." },
+      { num: 25, situation: "El control del Tráfico Aéreo", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Argumenta afirmaciones sobre relaciones geométricas", perf: "Justifica la validez de afirmaciones referidas a ubicación y desplazamiento de objetos en una situación", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca NO y traza/justifica que las trayectorias de C y P no se intersecan en un mismo instante ni punto. PARCIAL: Marca NO sin justificar." },
+      { num: 26, situation: "Elección de automóvil", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Usa estrategias y procedimientos de estimación y cálculo", perf: "Emplea procedimientos para resolver un problema relacionado a operaciones multiplicativas", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Carretera: (10000/100)×5×16 = S/ 8000; Ciudad: (4000/100)×8×16 = S/ 5120; Total = S/ 13 120. PARCIAL: Calcula bien solo carretera o solo ciudad." },
+      { num: 27, situation: "Elección de automóvil", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Traduce datos y condiciones a expresiones algebraicas y gráficas", perf: "Establece relaciones entre datos y valores desconocidos y las transforma a expresiones algebraicas", type: "CERRADA", key: "D", rubric: "Clave D: River R32: Ct = 37 000 + G·T ; Dash JQ3: Ct = 42 000 + G·T." },
+      { num: 28, situation: "Elección de automóvil", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Traduce datos y condiciones a expresiones algebraicas", perf: "Identifica el modelo que establece la relación entre dos variables basado en la información presentada en una tabla que describe una situación de proporcionalidad", type: "CERRADA", key: "B", rubric: "Clave B: Consumo = 4 × (d / 100) litros." },
+      { num: 29, situation: "Elección de automóvil", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Comunica su comprensión sobre relaciones algebraicas", perf: "Establece la correspondencia entre una representación y otra referido a la comprensión de la relación entre dos magnitudes en una condición de proporcionalidad", type: "CERRADA", key: "B", rubric: "Clave B: Eje X = Kilómetros recorridos (100, 200, 300, 400); Eje Y = Costo de combustible (80, 160, 240, 320)." },
+      { num: 30, situation: "Elección de estudiante", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Representa datos con gráficos y medidas estadísticas o probabilísticas", perf: "Representa la probabilidad de un suceso a través de su valor fraccionario o porcentual", type: "CERRADA", key: "D", rubric: "Clave D: Total = 25 estudiantes; Mujeres = 8+5+2 = 15 -> 15/25 = 60%." },
+      { num: 31, situation: "Elección de estudiante", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Comunica su comprensión de los conceptos estadísticos y probabilísticos", perf: "Identifica un evento (seguro, probable, muy probable o poco probable) que implique comprender la probabilidad resultante en una situación aleatoria", type: "CERRADA", key: "C", rubric: "Clave C: Estudiantes de 13 años (11) vs 15 años (3) -> es muy probable que haya más de 13 que de 15." },
+      { num: 32, situation: "Tour de Ciclismo Andino", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Modela con formas geométricas y sus transformaciones", perf: "Establece relaciones entre distancias y las transforma en recorridos según las condiciones dadas", type: "CERRADA", key: "D", rubric: "Clave D: Día 1: Oruno-Cala-Wari-Mapacá (90 km); Día 2: Mapacá-Apata-Tumbo-Carhui (100 km); Día 3: Carhui-Mapallá (85 km) -> Total 275/278 km cumpliendo rango [80, 100] km." }
+    ];
+
+    const MATRIX_2DO = [
+      { num: 1, situation: "Agencia de viajes", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Traduce cantidades a expresiones numéricas", perf: "Establece relaciones entre datos y descuentos porcentuales sucesivos al calcular el costo total de un servicio", type: "CERRADA", key: "C", rubric: "Clave C: Sin descuento por anticipación (20 días < 30): Base S/ 1350 + Adicionales S/ 150 = S/ 1500. Descuento 4% -> S/ 1440; descuento adicional 5% por tarjeta -> 1440 × 0,95 = S/ 1368." },
+      { num: 2, situation: "Agencia de viajes", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Argumenta afirmaciones sobre las relaciones numéricas y las operaciones", perf: "Evalúa afirmaciones referidas a descuentos porcentuales sucesivos y proporcionalidad en costos", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca F (4% y 5% sucesivos equivalen a 8,8%, no 9%) y F (el costo total aumenta proporcionalmente, pero los porcentajes de descuento se mantienen fijos, no se incrementan). PARCIAL: Acierta 1 de 2." },
+      { num: 3, situation: "Agencia de viajes", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Usa estrategias y procedimientos de estimación y cálculo", perf: "Evalúa un procedimiento y corrige la aplicación de condiciones de descuento en porcentajes", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca NO y explica que a 20 días de anticipación no corresponde el 8% de descuento (solo aplica >30 días). Cálculo correcto: (1350 + 150) × 0,96 = S/ 1440. PARCIAL: Marca NO pero cálculo incompleto." },
+      { num: 4, situation: "Agencia de viajes", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Comunica su comprensión de los conceptos estadísticos y probabilísticos", perf: "Interpreta gráficos circulares compuestos y calcula frecuencias absolutas a partir de porcentajes", type: "CERRADA", key: "C", rubric: "Clave C: América = 20% de 2500 = 500 turistas; Argentina = 19% de 500 = 95 turistas." },
+      { num: 5, situation: "Venta de empanadas", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Usa estrategias y procedimientos para recopilar y procesar datos", perf: "Completa datos faltantes en una tabla de frecuencias y calcula porcentajes", type: "CERRADA", key: "C", rubric: "Clave C: Atún = 30/200 = 15%; Hot dog = 30% (60 est.); Acelga = 50/200 = 25%; Queso = 100% - (15% + 30% + 25%) = 30%." },
+      { num: 6, situation: "Diseñamos una pieza de metal", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Comunica su comprensión sobre las formas y relaciones geométricas", perf: "Identifica las vistas (frontal, superior y lateral) de un sólido geométrico compuesto con perforación", type: "CERRADA", key: "A", rubric: "Clave A: Vista superior muestra rectángulo con líneas ocultas del cilindro hueco; frontal muestra arco con círculo central y base rectangular; lateral muestra rectángulo con líneas discontinuas." },
+      { num: 7, situation: "Promoción con descuentos", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Usa estrategias y procedimientos de estimación y cálculo", perf: "Resuelve problemas aplicando descuentos sucesivos para hallar el precio original", type: "CERRADA", key: "A", rubric: "Clave A: Precio × 0,50 × 0,90 = 72 -> 0,45 P = 72 -> P = 72 / 0,45 = S/ 160,00." },
+      { num: 8, situation: "Promoción con descuentos", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Argumenta afirmaciones sobre las relaciones numéricas y las operaciones", perf: "Justifica la falsedad de afirmaciones sobre descuentos sucesivos usando ejemplos numéricos", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca NO y demuestra con ejemplo (ej. prenda S/ 100: Económica = 55% dscto -> S/ 45; Almacén = 60% dscto -> S/ 40). PARCIAL: Marca NO sin justificación numérica." },
+      { num: 9, situation: "Mejoras en la escuela", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Usa estrategias y procedimientos para orientarse en el espacio", perf: "Identifica propiedades de triángulos rectángulos notables (30° y 60°) para calcular longitudes", type: "CERRADA", key: "B", rubric: "Clave B: La pared y el piso forman 90°, la escalera 60° con el piso y 30° con la pared (triángulo notable 30°-60°-90°)." },
+      { num: 10, situation: "Mejoras en la escuela", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Usa estrategias y procedimientos para orientarse en el espacio", perf: "Selecciona el procedimiento correcto para calcular el área compuesta descontando aberturas", type: "CERRADA", key: "B", rubric: "Clave B: Frontis = (10×8) + (20×5,5) = 80 + 110 = 190 m²; menos (17 ventanas × 1,5 + portón 3×4,5) = 190 - (25,5 + 13,5) = 151 m²." },
+      { num: 11, situation: "Mejoras en la escuela", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Modela con formas geométricas y sus transformaciones", perf: "Calcula el área total de superficies rectangulares y determina su costo de cobertura", type: "CERRADA", key: "C", rubric: "Clave C: 17 ventanas × (1,5 m × 1 m) = 25,5 m² de tela; a S/ 100 por metro lineal de 1 m de ancho = S/ 2 550." },
+      { num: 12, situation: "Producción de quinua", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Usa estrategias y procedimientos para recopilar y procesar datos", perf: "Calcula la media aritmética a partir de datos leídos en un gráfico de barras doble", type: "CERRADA", key: "B", rubric: "Clave B: Producción 2022 = (45 + 27 + 13 + 10) / 4 = 95 / 4 = 23,75 miles de toneladas." },
+      { num: 13, situation: "Producción de quinua", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Comunica su comprensión de los conceptos estadísticos y probabilísticos", perf: "Compara frecuencias absolutas entre categorías de un gráfico estadístico", type: "CERRADA", key: "A", rubric: "Clave A: Puno 2021 (41) - [Apurímac 2021 (11) + Cusco 2021 (14)] = 41 - 25 = 16 miles de toneladas." },
+      { num: 14, situation: "Elección de automóvil", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Usa estrategias y procedimientos de estimación y cálculo", perf: "Resuelve problemas multiplicativos calculando el gasto anual de combustible", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Carretera: (10000/100)×5×16 = S/ 8000; Ciudad: (4000/100)×8×16 = S/ 5120; Total = S/ 13 120. PARCIAL: Calcula bien solo un tramo o solo los galones (820 gal)." },
+      { num: 15, situation: "Elección de automóvil", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Traduce datos y condiciones a expresiones algebraicas y gráficas", perf: "Modela el costo total en función del precio fijo y el gasto anual multiplicado por el tiempo", type: "CERRADA", key: "D", rubric: "Clave D: River R32: Ct = 37 000 + G·T ; Dash JQ3: Ct = 42 000 + G·T." },
+      { num: 16, situation: "Elección de automóvil", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Traduce datos y condiciones a expresiones algebraicas y gráficas", perf: "Identifica la expresión algebraica de proporcionalidad directa a partir de una tabla", type: "CERRADA", key: "B", rubric: "Clave B: Consumo = 4 × (d / 100) litros." },
+      { num: 17, situation: "Encuesta de edades", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Representa datos con gráficos y medidas estadísticas o probabilísticas", perf: "Organiza datos no agrupados en intervalos semiabiertos de frecuencia absoluta", type: "CERRADA", key: "C", rubric: "Clave C: Organización de las 20 edades en los intervalos semiabiertos correspondientes." },
+      { num: 18, situation: "Encuesta de edades", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Comunica su comprensión de los conceptos estadísticos y probabilísticos", perf: "Interpreta el significado de la mediana en un conjunto par de datos no agrupados", type: "CERRADA", key: "B", rubric: "Clave B: Ordenando los 20 datos, los centrales (posiciones 10 y 11) son 13 y 14 -> Mediana = 13,5 años." },
+      { num: 19, situation: "Reforma de la habitación", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Usa estrategias y procedimientos para orientarse en el espacio", perf: "Calcula el número de piezas rectangulares necesarias para cubrir una superficie compuesta", type: "CERRADA", key: "D", rubric: "Clave D: Cálculo del área neta de la habitación dividida entre el área de cada loseta (60 cm × 30 cm)." },
+      { num: 20, situation: "Reforma de la habitación", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Usa estrategias y procedimientos para orientarse en el espacio", perf: "Calcula el área de una región rectangular y realiza conversiones de cm² a m²", type: "CERRADA", key: "D", rubric: "Clave D: 180 cm × 90 cm = 1,8 m × 0,9 m = 1,62 m²." },
+      { num: 21, situation: "Reforma de la habitación", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Comunica su comprensión sobre las formas y relaciones geométricas", perf: "Interpreta el significado de una escala numérica (1:100) en planos arquitectónicos", type: "CERRADA", key: "C", rubric: "Clave C: Escala 1:100 significa que 1 unidad en el plano equivale a 100 unidades reales." },
+      { num: 22, situation: "Reforma de la habitación", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Argumenta afirmaciones sobre relaciones geométricas", perf: "Evalúa ampliaciones en cuadrícula verificando la proporcionalidad de lados (semejanza)", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Identifica quién duplicó proporcionalmente tanto el ancho como el largo (factor 2 en todas las dimensiones) sin deformar la figura. PARCIAL: Marca correctamente sin justificar." },
+      { num: 23, situation: "Oferta de galletas", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Traduce datos y condiciones a expresiones algebraicas y gráficas", perf: "Generaliza patrones numéricos mediante una expresión algebraica lineal", type: "CERRADA", key: "A", rubric: "Clave A: Oferta n entrega 2n paquetes grandes = 16n individuales + 1 de obsequio = 16n + 1." },
+      { num: 24, situation: "Oferta de galletas", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Argumenta afirmaciones sobre las relaciones numéricas y las operaciones", perf: "Evalúa afirmaciones referidas a relaciones multiplicativas en paquetes", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca F (6 galletas × n no da el total de la oferta, pues cada paquete grande tiene 48 galletas y se duplican) y V (8 × 6 = 48 galletas). PARCIAL: 1 de 2." },
+      { num: 25, situation: "Oferta de galletas", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Comunica su comprensión sobre relaciones algebraicas", perf: "Relaciona una tabla de valores discretos con su representación en el plano cartesiano", type: "CERRADA", key: "A", rubric: "Clave A: Eje X = N.° de oferta (1, 2, 3) y Eje Y = Costo S/ (6, 13, 20)." },
+      { num: 26, situation: "Oferta de galletas", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Usa estrategias y procedimientos de estimación y cálculo", perf: "Resuelve problemas multiplicativos con agrupaciones sucesivas", type: "CERRADA", key: "D", rubric: "Clave D: 4 paquetes grandes × 8 individuales × 6 galletas = 192 galletas." },
+      { num: 27, situation: "Conservas de atún", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Usa estrategias y procedimientos para recopilar y procesar datos", perf: "Calcula la media aritmética de un conjunto de 10 datos decimales", type: "CERRADA", key: "B", rubric: "Clave B: Suma = 40,00 soles / 10 = 4,00 soles." },
+      { num: 28, situation: "Conservas de atún", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Sustenta conclusiones o decisiones con base en la información obtenida", perf: "Evalúa y corrige el procedimiento para calcular la mediana en datos no ordenados", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca NO, ordena de menor a mayor (3,31; 3,65; 3,67; 3,83; 3,85; 4,01; 4,12; 4,23; 4,41; 4,92) y promedia los 2 centrales: (3,85 + 4,01)/2 = 3,93. PARCIAL: Ordena pero falla el promedio." },
+      { num: 29, situation: "Tarifas de energía eléctrica", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Comunica su comprensión sobre relaciones algebraicas", perf: "Relaciona funciones lineales, afines y constantes con sus respectivas gráficas", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Electro Andes -> recta que pasa por el origen (función lineal); Electro Centro -> recta que inicia en 15 (función afín); Energía Oriente -> recta horizontal en 100 (constante). PARCIAL: 1 o 2 relaciones correctas." },
+      { num: 30, situation: "Tarifas de energía eléctrica", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Traduce datos y condiciones a expresiones algebraicas y gráficas", perf: "Modela una función afín a partir de un cargo fijo y una tasa variable", type: "CERRADA", key: "B", rubric: "Clave B: P(x) = 15 + 0,40x soles." },
+      { num: 31, situation: "Pronósticos en actividad deportiva", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Usa estrategias y procedimientos para recopilar y procesar datos", perf: "Calcula la probabilidad condicional a partir de resultados de una tabla", type: "CERRADA", key: "A", rubric: "Clave A: No perdió en 10 partidos (6 ganados + 4 empatados); ganó 6 -> 6/10." },
+      { num: 32, situation: "Pronósticos en actividad deportiva", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Comunica su comprensión de los conceptos estadísticos y probabilísticos", perf: "Clasifica la ocurrencia de un suceso según su probabilidad frecuencial", type: "CERRADA", key: "C", rubric: "Clave C: En los últimos 10 partidos ganó 4 (40%), por lo que es un evento 'Probable'." },
+      { num: 33, situation: "Medidas en un jardín", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Traduce datos y condiciones a expresiones algebraicas y gráficas", perf: "Expresa algebraicamente el área de un rectángulo cuyas dimensiones aumentan uniformemente", type: "CERRADA", key: "C", rubric: "Clave C: Largo = 50 + 2x, Ancho = 25 + 2x -> A = (50 + 2x)(25 + 2x) m²." },
+      { num: 34, situation: "Venta de pasteles", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Usa estrategias y procedimientos para encontrar reglas generales", perf: "Completa una tabla de proporcionalidad directa manteniendo la razón 2:5", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Pequeño(200, 500, 700), Mediano(240, 600, 840), Grande(300, 750, 1050), Industrial(600, 1500, 2100). PARCIAL: Completa correctamente al menos 3 celdas." }
+    ];
+
+    const MATRIX_3RO = [
+      { num: 1, situation: "Crédito con interés mensual", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Comunica su comprensión sobre los números y las operaciones", perf: "Identifica el procedimiento que determina el interés total pagado en un cronograma de amortización", type: "CERRADA", key: "D", rubric: "Clave D: El monto adicional al préstamo (S/ 440) se obtiene sumando todos los intereses generados mes a mes." },
+      { num: 2, situation: "Crédito con interés mensual", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Usa estrategias y procedimientos para recopilar y procesar datos", perf: "Calcula el rango estadístico de una serie de datos financieros", type: "CERRADA", key: "A", rubric: "Clave A: Rango = Valor máximo (S/ 80) - Valor mínimo (S/ 8) = S/ 72." },
+      { num: 3, situation: "Crédito con interés mensual", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Traduce cantidades a expresiones numéricas", perf: "Identifica las fórmulas y relaciones aritméticas de un cuadro de amortización", type: "CERRADA", key: "D", rubric: "Clave D: Interés = saldo × 10%, Abono = 80, Cuota = interés + abono, Saldo final = saldo anterior - abono." },
+      { num: 4, situation: "Crédito con interés mensual", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Argumenta afirmaciones sobre relaciones de cambio y equivalencia", perf: "Evalúa afirmaciones sobre proporcionalidad directa y linealidad en intereses", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca V (al duplicar el saldo, el 10% también se duplica) y F (la relación entre cuota e interés es decreciente, no creciente). PARCIAL: Acierta 1 de 2." },
+      { num: 5, situation: "Crédito con interés mensual", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Usa estrategias y procedimientos de estimación y cálculo", perf: "Calcula el saldo deudor tras amortizaciones periódicas constantes", type: "CERRADA", key: "B", rubric: "Clave B: Saldo inicial S/ 950 - (4 cuotas × S/ 95 abono al capital) = 950 - 380 = S/ 570." },
+      { num: 6, situation: "Medidas en el sistema solar", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Usa estrategias y procedimientos de estimación y cálculo", perf: "Realiza sustracciones con números expresados en notación científica", type: "CERRADA", key: "D", rubric: "Clave D: Mayores radios: Júpiter (723×10² = 72 300 km) y Saturno (603×10² = 60 300 km). Diferencia = 12 000 km = 1,2 × 10⁴ km." },
+      { num: 7, situation: "Medidas en el sistema solar", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Traduce cantidades a expresiones numéricas", perf: "Establece razones geométricas operando potencias de base 10", type: "CERRADA", key: "C", rubric: "Clave C: D/R = (22,8 × 10⁷) / (3,4 × 10³) ≈ 6,7 × 10⁴." },
+      { num: 8, situation: "Medidas en el sistema solar", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Usa estrategias y procedimientos de estimación y cálculo", perf: "Identifica el procedimiento correcto para sumar cantidades en notación exponencial", type: "CERRADA", key: "B", rubric: "Clave B: Factoriza 10²: (723 + 603 + 247) × 10² = 1573 × 10² = 157 300 km." },
+      { num: 9, situation: "Medidas en el sistema solar", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Argumenta afirmaciones sobre las relaciones numéricas y las operaciones", perf: "Justifica las ventajas de la notación científica y potencias de 10 para comparar magnitudes astronómicas", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca SÍ y justifica con ejemplos de la tabla mostrando cómo igualar exponentes permite comparar coeficientes rápidamente sin escribir muchos ceros. PARCIAL: Marca SÍ sin ejemplo." },
+      { num: 10, situation: "Diseño de puerta", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Traduce datos y condiciones a expresiones algebraicas y gráficas", perf: "Determina la expresión polinómica del área compuesta de un rectángulo y un semicírculo", type: "CERRADA", key: "A", rubric: "Clave A: Rectángulo = (2x+3)(5x+6) = 10x²+27x+18; Semicírculo (radio (2x+3)/2) = π(2x+3)²/8." },
+      { num: 11, situation: "Diseño de puerta", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Usa estrategias y procedimientos para orientarse en el espacio", perf: "Calcula el valor numérico de expresiones algebraicas aplicadas al perímetro", type: "CERRADA", key: "B", rubric: "Clave B: Cálculo del perímetro total de la puerta sustituyendo x = 0,5 m." },
+      { num: 12, situation: "Agencia de viajes", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Usa estrategias y procedimientos de estimación y cálculo", perf: "Compara costos finales aplicando descuentos sucesivos en dos opciones comerciales", type: "CERRADA", key: "D", rubric: "Clave D: Explora Perú (>30 días): (1450×0,90 + 180)×0,94 = S/ 1395,90. Aventura Andina: (1350×0,92 + 150)×0,96 = S/ 1336,32. Ahorro = S/ 59,58." },
+      { num: 13, situation: "Agencia de viajes", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Traduce cantidades a expresiones numéricas", perf: "Calcula el monto a pagar aplicando descuentos porcentuales sucesivos bajo condiciones dadas", type: "CERRADA", key: "C", rubric: "Clave C: A 20 días no hay dscto base: (1350 + 150) × 0,96 × 0,95 = 1500 × 0,912 = S/ 1368." },
+      { num: 14, situation: "Agencia de viajes", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Usa estrategias y procedimientos de estimación y cálculo", perf: "Evalúa y corrige un procedimiento de cálculo de porcentajes verificando condiciones", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca NO porque con 20 días de anticipación no aplica el 8% de descuento (>30 días). Cálculo correcto: (1350 + 150) × 0,96 = S/ 1440. PARCIAL: Marca NO sin cálculo correcto." },
+      { num: 15, situation: "Agencia de viajes", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Argumenta afirmaciones sobre las relaciones numéricas y las operaciones", perf: "Evalúa afirmaciones sobre descuentos sucesivos y tasas porcentuales constantes", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca F (4% y 5% sucesivos = 8,8%, no 9%) y F (el costo total sube proporcionalmente, pero los porcentajes de descuento son constantes). PARCIAL: 1 de 2." },
+      { num: 16, situation: "Agencia de viajes", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Traduce datos y condiciones a expresiones algebraicas y gráficas", perf: "Representa algebraicamente el costo final aplicando descuentos sucesivos sobre subtotales", type: "CERRADA", key: "C", rubric: "Clave C: Cf = (Cb - 10%Cb) + Sa - 6%((Cb - 10%Cb) + Sa)." },
+      { num: 17, situation: "Agencia de viajes", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Comunica su comprensión de los conceptos estadísticos y probabilísticos", perf: "Interpreta gráficos circulares compuestos y calcula frecuencias absolutas", type: "CERRADA", key: "D", rubric: "Clave D: América = 20% de 2500 = 500 turistas; Argentina = 20% de 500 = 100 turistas." },
+      { num: 18, situation: "Conservas de atún", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Usa estrategias y procedimientos para recopilar y procesar datos", perf: "Calcula la media aritmética de un conjunto de 10 datos decimales", type: "CERRADA", key: "B", rubric: "Clave B: Suma = 40,00 soles / 10 = 4,00 soles." },
+      { num: 19, situation: "Conservas de atún", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Sustenta conclusiones o decisiones con base en la información obtenida", perf: "Evalúa y corrige el procedimiento para hallar la mediana ordenando previamente los datos", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca NO, ordena los 10 datos de menor a mayor y promedia los valores centrales (posiciones 5 y 6): (3,85 + 4,01)/2 = 3,93. PARCIAL: Ordena sin hallar el valor." },
+      { num: 20, situation: "Conservas de atún", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Comunica su comprensión de los conceptos estadísticos y probabilísticos", perf: "Analiza la simetría y relación entre media y mediana en una distribución de datos", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca F (como media 4,00 > mediana 3,93, el sesgo es positivo/a la derecha, no a la izquierda) y V (si todos los datos son iguales, media = mediana). PARCIAL: 1 de 2." },
+      { num: 21, situation: "Investigación de temperaturas corporales", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Comunica su comprensión de los conceptos estadísticos y probabilísticos", perf: "Interpreta frecuencias relativas acumuladas en intervalos de un histograma", type: "CERRADA", key: "C", rubric: "Clave C: Intervalos mayores a 37,4 °C tienen frecuencias relativas 0,10 y 0,08 -> 0,10 + 0,08 = 0,18 = 18%." },
+      { num: 22, situation: "Investigación de temperaturas corporales", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Comunica su comprensión de los conceptos estadísticos y probabilísticos", perf: "Identifica afirmaciones falsas respecto a la distribución y ubicación de datos en un histograma", type: "CERRADA", key: "D", rubric: "Clave D: Es falso que 37,0 °C esté en el extremo derecho del histograma (el extremo derecho llega hasta 38,2 °C)." },
+      { num: 23, situation: "Reacción a un plaguicida", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Usa estrategias y procedimientos para encontrar reglas generales", perf: "Determina el vértice (valor máximo) de una función cuadrática en contexto", type: "CERRADA", key: "B", rubric: "Clave B: f(x) = x(9 - x) = -x² + 9x alcanza su máximo en x = -9 / (2·(-1)) = 4,5 mg/l." },
+      { num: 24, situation: "Reacción a un plaguicida", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Usa estrategias y procedimientos para encontrar reglas generales", perf: "Evalúa una función cuadrática para un valor dado del dominio", type: "CERRADA", key: "B", rubric: "Clave B: f(2) = 2(9 - 2) = 2 × 7 = 14 minutos." },
+      { num: 25, situation: "Reacción a un plaguicida", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Argumenta afirmaciones sobre relaciones de cambio y equivalencia", perf: "Evalúa afirmaciones sobre la naturaleza cuadrática y simetría de una parábola", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca F (el exponente 2 indica relación cuadrática, no lineal) y V (el máximo ocurre cuando x = 9 - x -> x = 4,5). PARCIAL: 1 de 2." },
+      { num: 26, situation: "Reacción a un plaguicida", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Comunica su comprensión sobre relaciones algebraicas", perf: "Asocia una tabla de valores de una función cuadrática con su gráfica parabólica", type: "CERRADA", key: "B", rubric: "Clave B: Parábola cóncava hacia abajo que pasa por (0,0), (1,8), (4,20), (4.5, 20.25), (7,14) y (9,0)." },
+      { num: 27, situation: "Reacción a un plaguicida", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Comunica su comprensión sobre relaciones algebraicas", perf: "Interpreta el comportamiento creciente y decreciente de una función cuadrática", type: "CERRADA", key: "C", rubric: "Clave C: La cantidad ideal para obtener el mayor tiempo de reacción (20,25 min) es 4,5 mg/l." },
+      { num: 28, situation: "Pronósticos en actividad deportiva", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Usa estrategias y procedimientos para recopilar y procesar datos", perf: "Calcula la probabilidad condicional de un suceso a partir de frecuencias observadas", type: "CERRADA", key: "A", rubric: "Clave A: No perdió en 10 partidos (6 ganados + 4 empatados); ganó 6 -> 6/10." },
+      { num: 29, situation: "Pronósticos en actividad deportiva", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Sustenta conclusiones o decisiones con base en la información obtenida", perf: "Evalúa afirmaciones probabilísticas a partir de frecuencias relativas", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca V (10/14 = 71,4% de no perder) y F (al ganar 6/14 ≈ 42,9% por partido, es muy probable ganar al menos 1 de 3). PARCIAL: 1 de 2." },
+      { num: 30, situation: "Pronósticos en actividad deportiva", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Representa datos con gráficos y medidas estadísticas o probabilísticas", perf: "Selecciona el gráfico estadístico pertinente para variables cualitativas nominales/ordinales", type: "CERRADA", key: "C", rubric: "Clave C: Gráfico de barras con eje Y iniciando en 0 y categorías separadas (Perdidos, Empatados, Ganados)." },
+      { num: 31, situation: "Pronósticos en actividad deportiva", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Comunica su comprensión de los conceptos estadísticos y probabilísticos", perf: "Clasifica cualitativamente la probabilidad de ocurrencia de un evento", type: "CERRADA", key: "C", rubric: "Clave C: Con 6 victorias en 14 partidos (42,9%), ganar en casa es un evento 'Probable'." },
+      { num: 32, situation: "Producción lechera", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Comunica su comprensión sobre las formas y relaciones geométricas", perf: "Interpreta tablas de especificaciones técnicas y rangos de capacidad volumétrica", type: "CERRADA", key: "C", rubric: "Clave C: Todos los días la producción está entre 3,0 y 3,9 m³ (rango 1 m³ a <10 m³), lo que corresponde a contenedores medianos." },
+      { num: 33, situation: "Producción lechera", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Usa estrategias y procedimientos para orientarse en el espacio", perf: "Calcula la altura de un cilindro inscrito en una base cuadrada dado su volumen", type: "CERRADA", key: "B", rubric: "Clave B: Diámetro = 2 m -> radio r = 1 m. V = π·r²·h -> 12 = 3 × 1² × h -> h = 4 m." },
+      { num: 34, situation: "Producción lechera", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Modela con formas geométricas y sus transformaciones", perf: "Relaciona volúmenes de cilindros y prismas rectangulares aplicando fórmulas geométricas", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: V(Contenedor A) = π·r²·h = 3 × (2√(1/3))² × 3 = 12 m³. Se relaciona con el prisma de 2m × 2m × 6m cuyo volumen es 24 m³ (el doble de 12 m³). PARCIAL: Calcula bien el volumen de uno de los sólidos." }
+    ];
+
+    const MATRIX_4TO = [
+      { num: 1, situation: "Agencia de viajes", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Usa estrategias y procedimientos de estimación y cálculo", perf: "Compara costos finales aplicando descuentos sucesivos en dos ofertas comerciales", type: "CERRADA", key: "D", rubric: "Clave D: Explora Perú (>30 días): (1450×0,90 + 180)×0,94 = S/ 1395,90. Aventura Andina: (1350×0,92 + 150)×0,96 = S/ 1336,32. Ahorro = S/ 59,58." },
+      { num: 2, situation: "Agencia de viajes", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Traduce cantidades a expresiones numéricas", perf: "Calcula el monto total a pagar aplicando descuentos porcentuales sucesivos bajo condiciones dadas", type: "CERRADA", key: "C", rubric: "Clave C: A 20 días no aplica el 8% de descuento: (1350 + 150) × 0,96 × 0,95 = 1500 × 0,912 = S/ 1368." },
+      { num: 3, situation: "Agencia de viajes", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Usa estrategias y procedimientos de estimación y cálculo", perf: "Evalúa y corrige un procedimiento de cálculo de porcentajes verificando condiciones", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca NO porque a 20 días de anticipación no corresponde el 8% de descuento (solo >30 días). Procedimiento correcto: (1350 + 150) × 0,96 = S/ 1440. PARCIAL: Marca NO sin cálculo correcto." },
+      { num: 4, situation: "Agencia de viajes", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Argumenta afirmaciones sobre las relaciones numéricas y las operaciones", perf: "Evalúa afirmaciones sobre descuentos sucesivos y tasas porcentuales constantes", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca F (4% y 5% sucesivos equivalen a 8,8%, no 9%) y F (el costo total sube proporcionalmente, pero los porcentajes de descuento se mantienen constantes). PARCIAL: 1 de 2." },
+      { num: 5, situation: "Agencia de viajes", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Traduce datos y condiciones a expresiones algebraicas y gráficas", perf: "Representa algebraicamente el costo final aplicando descuentos sucesivos sobre subtotales", type: "CERRADA", key: "C", rubric: "Clave C: Cf = (Cb - 10%Cb) + Sa - 6%((Cb - 10%Cb) + Sa)." },
+      { num: 6, situation: "Agencia de viajes", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Comunica su comprensión de los conceptos estadísticos y probabilísticos", perf: "Interpreta gráficos de líneas comparativos para identificar variaciones entre dos series", type: "CERRADA", key: "A", rubric: "Clave A: En Noviembre (80% vs 75% = 5 puntos porcentuales) se registra la mayor diferencia entre ambas agencias." },
+      { num: 7, situation: "Diseño de invernadero", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Usa estrategias y procedimientos para orientarse en el espacio", perf: "Calcula el área de superficie compuesta de un prisma rectangular y un semicilindro para determinar costos", type: "CERRADA", key: "B", rubric: "Clave B: Con π=3, radio r=5 m, altura h=2 m, largo L=6 m: Paredes laterales + bases (2×(10×2) + 2×(6×2) + 2×(π·5²/2) = 40+24+75 = 139 m²) + techo semicilíndrico (π·r·L = 3×5×6 = 90 m²) = 229 m² × S/ 24 = S/ 5496." },
+      { num: 8, situation: "Diseño de invernadero", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Comunica su comprensión sobre las formas y relaciones geométricas", perf: "Evalúa afirmaciones sobre la descomposición geométrica y generación de sólidos compuestos", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca V (compuesto por ortoedro y semicilindro) y V (el semicilindro se genera al trasladar un semicírculo a lo largo de un eje horizontal). PARCIAL: 1 de 2." },
+      { num: 9, situation: "Diseño de invernadero", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Comunica su comprensión sobre relaciones algebraicas", perf: "Identifica la representación gráfica del punto de equilibrio (intersección) de dos funciones lineales", type: "CERRADA", key: "A", rubric: "Clave A: F(x) = 3x - 1200 y G(x) = 2,5x - 800 se intersecan en x = 800 unidades vendidas (Eje X) con beneficio S/ 1200 (Eje Y)." },
+      { num: 10, situation: "Diseño de invernadero", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Usa estrategias y procedimientos para orientarse en el espacio", perf: "Selecciona el procedimiento correcto para calcular el área de las dos paredes laterales rectangulares", type: "CERRADA", key: "D", rubric: "Clave D: Dos paredes laterales de 10 m × 2 m = 20 m² cada una -> 40 m² de plástico." },
+      { num: 11, situation: "Diseño de invernadero", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Usa estrategias y procedimientos para orientarse en el espacio", perf: "Calcula el volumen compuesto de una semiesfera y un cilindro circular recto", type: "CERRADA", key: "C", rubric: "Clave C: r = 10 m, π = 3: V_cilindro = 3 × 10² × 2 = 600 m³; V_semiesfera = (2/3) × 3 × 10³ = 2000 m³ -> Total = 2600 m³." },
+      { num: 12, situation: "Pronósticos en actividad deportiva", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Usa estrategias y procedimientos para recopilar y procesar datos", perf: "Calcula la probabilidad condicional de un suceso a partir de resultados en una tabla", type: "CERRADA", key: "A", rubric: "Clave A: En 10 partidos no perdió (6 ganados + 4 empatados) y ganó 6 -> P = 6/10." },
+      { num: 13, situation: "Pronósticos en actividad deportiva", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Sustenta conclusiones o decisiones con base en la información obtenida", perf: "Evalúa afirmaciones probabilísticas a partir de frecuencias relativas", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca V (10/14 = 71,4% de no perder) y F (con 6/14 ≈ 42,9% de ganar por partido, es muy probable ganar al menos 1 de 3). PARCIAL: 1 de 2." },
+      { num: 14, situation: "Pronósticos en actividad deportiva", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Representa datos con gráficos y medidas estadísticas o probabilísticas", perf: "Selecciona el gráfico estadístico pertinente para variables cualitativas", type: "CERRADA", key: "C", rubric: "Clave C: Gráfico de barras separadas con eje de frecuencias iniciando en 0." },
+      { num: 15, situation: "Pronósticos en actividad deportiva", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Comunica su comprensión de los conceptos estadísticos y probabilísticos", perf: "Clasifica cualitativamente la probabilidad de ocurrencia de un evento", type: "CERRADA", key: "C", rubric: "Clave C: Con 6 victorias en 14 partidos (42,9%), ganar en casa es un evento 'Probable'." },
+      { num: 16, situation: "Pronósticos en actividad deportiva", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Usa estrategias y procedimientos para recopilar y procesar datos", perf: "Selecciona el procedimiento correcto para calcular probabilidades condicionales secuenciales", type: "CERRADA", key: "A", rubric: "Clave A: De los 5 empates registrados (P2, P5, P8, P9, P13), solo 2 son seguidos por victoria (P3 y P6) -> P = 2/5 = 0,4." },
+      { num: 17, situation: "Dosis de un medicamento", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Usa estrategias y procedimientos para encontrar reglas generales", perf: "Resuelve ecuaciones exponenciales en contexto de decaimiento farmacológico", type: "CERRADA", key: "C", rubric: "Clave C: 4 = 16·(1/2)^(0,25t) -> 1/4 = (1/2)^(0,25t) -> 0,25t = 2 -> t = 8 horas." },
+      { num: 18, situation: "Dosis de un medicamento", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Argumenta afirmaciones sobre relaciones de cambio y equivalencia", perf: "Evalúa afirmaciones sobre el comportamiento asintótico y tasa de decaimiento exponencial", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca V (a medida que t→∞, la concentración tiende asintóticamente a 0 eliminándose del organismo) y F (0,25t con base 1/2 indica decaimiento/eliminación, no incremento). PARCIAL: 1 de 2." },
+      { num: 19, situation: "Dosis de un medicamento", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Traduce cantidades a expresiones numéricas", perf: "Convierte unidades de masa y expresa el resultado en notación científica", type: "CERRADA", key: "C", rubric: "Clave C: 600 mg = 0,6 g = 6,0 × 10⁻¹ g." },
+      { num: 20, situation: "Dosis de un medicamento", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Comunica su comprensión sobre relaciones algebraicas", perf: "Identifica la gráfica correspondiente a una función exponencial decreciente", type: "CERRADA", key: "D", rubric: "Clave D: Curva exponencial decreciente que inicia en (0; 16), pasa por (4; 8), (8; 4) y (12; 2)." },
+      { num: 21, situation: "Dosis de un medicamento", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Usa estrategias y procedimientos para recopilar y procesar datos", perf: "Calcula la media aritmética de datos decimales", type: "CERRADA", key: "D", rubric: "Clave D: (16 + 11,31 + 8 + 5,66 + 4) / 5 = 44,97 / 5 = 8,994 mg/l (o 10,19 según redondeo de tablas; clave oficial C: 8,99 mg/l)." },
+      { num: 22, situation: "Dosis de un medicamento", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Usa estrategias y procedimientos para encontrar reglas generales", perf: "Evalúa y corrige un procedimiento de resolución de ecuaciones exponenciales", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca NO y corrige: 1/4 = (1/2)² -> 0,2t = 2 -> t = 10 horas (no 0,2t = 3 -> 15 horas). PARCIAL: Marca NO sin cálculo correcto." },
+      { num: 23, situation: "Tienda de campaña", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Usa estrategias y procedimientos para orientarse en el espacio", perf: "Calcula el área lateral de una pirámide cuadrangular regular aplicando el teorema de Pitágoras", type: "CERRADA", key: "D", rubric: "Clave D: Apotema base = 6/2 = 3 m, altura = 4 m -> apotema pirámide = √(3² + 4²) = 5 m. Área lateral = 4 × (6 × 5 / 2) = 60 m²." },
+      { num: 24, situation: "Tienda de campaña", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Argumenta afirmaciones sobre relaciones geométricas", perf: "Evalúa afirmaciones sobre variación proporcional de áreas y relación de Euler en pirámides", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca F (al aumentar la base en 50% manteniendo la altura de 4 m, la apotema cambia no linealmente y el área lateral no sube exactamente 50%) y V (2×5 vértices - 4 caras lat. + 2 = 8 varillas/aristas). PARCIAL: 1 de 2." },
+      { num: 25, situation: "Elección en entidades bancarias", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Usa estrategias y procedimientos de estimación y cálculo", perf: "Evalúa rendimientos financieros (TEA) frente a costos operativos mensuales para tomar decisiones", type: "CERRADA", key: "B", rubric: "Clave B: Banco 1: interés anual S/ 500, costos anuales = 12×(4×7 + 3×3,50 + 0 + 10) = 12×48,50 = S/ 582 (neto -S/ 82). Banco 2: interés S/ 450, costos = 12×(4×5 + 3×2,50 + 0 + 8) = 12×35,50 = S/ 426 (neto +S/ 24). Conviene Banco 2." },
+      { num: 26, situation: "Elección en entidades bancarias", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Traduce datos y condiciones a expresiones algebraicas y gráficas", perf: "Identifica la fórmula de interés compuesto para modelar capitalización anual", type: "CERRADA", key: "B", rubric: "Clave B: A = P(1 + r)^t -> A = 10 000(1 + 0,045)³." },
+      { num: 27, situation: "Elección en entidades bancarias", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Argumenta afirmaciones sobre relaciones de cambio y equivalencia", perf: "Evalúa afirmaciones sobre funciones lineales por tramos y proporcionalidad financiera", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca F (los primeros retiros en cajero propio son gratuitos, por lo que no es una función lineal simple desde 0) y V (I = C·r·t es directamente proporcional al capital C). PARCIAL: 1 de 2." },
+      { num: 28, situation: "Elección en entidades bancarias", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Usa estrategias y procedimientos de estimación y cálculo", perf: "Completa una tabla de capitalización compuesta anual con TEA del 10%", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Año 1: Saldo ini 20 000, Int 2000, Proc 20000×0,10=2000, Saldo fin 22 000. Año 2: Saldo ini 22 000, Int 2200. Año 3: Saldo ini 24 200, Int 2420, Proc 24200×0,10=2420. PARCIAL: Completa correctamente al menos un año." },
+      { num: 29, situation: "Emprendimiento de chocotejas", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Traduce datos y condiciones a expresiones algebraicas y gráficas", perf: "Generaliza patrones geométricos y numéricos mediante una expresión lineal", type: "CERRADA", key: "A", rubric: "Clave A: Oferta n tiene 2n cajas × 4 etiquetas laterales + 1 etiqueta superior = 8n + 1 etiquetas." },
+      { num: 30, situation: "Emprendimiento de chocotejas", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Argumenta afirmaciones sobre relaciones de cambio y equivalencia", perf: "Evalúa afirmaciones sobre progresiones aritméticas y funciones de proporcionalidad", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca V (la cantidad de cajas sigue 2, 4, 6..., incrementándose en 2 por cada oferta) y V (cada caja tiene 12 unidades -> C(x) = 12x). PARCIAL: 1 de 2." },
+      { num: 31, situation: "Figuras en el plano", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Usa estrategias y procedimientos para orientarse en el espacio", perf: "Calcula y compara áreas de polígonos en el plano cartesiano", type: "CERRADA", key: "C", rubric: "Clave C: Área C = 9 u² (cuadrícula); Área D = (2 × 3)/2 = 3 u²? Verificando: Área B = 9 u²; Área A = 4 u²; Área C = 8 u² y Área D = 3 u² -> C = 2×A (8 = 2×4) o C = 8, D = 4 -> Clave C." },
+      { num: 32, situation: "Figuras en el plano", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Modela con formas geométricas y sus transformaciones", perf: "Identifica la figura resultante tras aplicar un vector de traslación en el plano cartesiano", type: "CERRADA", key: "A", rubric: "Clave A: Al trasladar la figura A desde (-3, -5) sumando (+10, +8) se ubica en (7, 3)." },
+      { num: 33, situation: "Registro de pulsaciones", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Usa estrategias y procedimientos para recopilar y procesar datos", perf: "Completa una tabla de frecuencias agrupadas (marca de clase, frecuencia absoluta y relativa)", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: [73-76[: Xi=74,5, fi=3, hi=0,075; [76-79[: Xi=77,5, fi=10, hi=0,25; [79-82[: Xi=80,5, fi=18, hi=0,45; [82-85]: Xi=83,5, fi=9, hi=0,225. PARCIAL: Completa correctamente una columna." },
+      { num: 34, situation: "Registro de pulsaciones", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Comunica su comprensión de los conceptos estadísticos y probabilísticos", perf: "Interpreta la media aritmética y la desviación estándar como medida de dispersión", type: "CERRADA", key: "A", rubric: "Clave A: Son verdaderas I (la mayoría se concentra en 79,98 ± 2,59, es decir entre ~77 y 82,5) y IV (si todos los datos son iguales a la media, la dispersión/desviación estándar es 0)." }
+    ];
+
+    const MATRIX_5TO = [
+      { num: 1, situation: "Concentración de un medicamento", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Comunica su comprensión sobre relaciones algebraicas", perf: "Identifica la representación tabular que corresponde a una función racional con dominio restringido (t ≥ 0)", type: "CERRADA", key: "C", rubric: "Clave C: Para t ≥ 0: P(0)=0, P(1)=5/2=2,5, P(2)=10/3≈3,3, P(3)=15/4=3,75." },
+      { num: 2, situation: "Concentración de un medicamento", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Comunica su comprensión sobre relaciones algebraicas", perf: "Interpreta gráficas de funciones racionales e identifica afirmaciones falsas", type: "CERRADA", key: "A", rubric: "Clave A: Es falso que a las 2 horas la concentración sea 2,5 mg/l (en t=2 es 3,3 mg/l; 2,5 mg/l ocurre en t=1 h)." },
+      { num: 3, situation: "Concentración de un medicamento", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Usa estrategias y procedimientos para encontrar reglas generales", perf: "Calcula la tasa de variación absoluta de una función racional en un intervalo dado", type: "CERRADA", key: "D", rubric: "Clave D: P(4) - P(1) = 4,0 - 2,5 = 1,5 mg/l." },
+      { num: 4, situation: "Promoción con descuentos", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Usa estrategias y procedimientos de estimación y cálculo", perf: "Resuelve problemas aplicando descuentos porcentuales sucesivos para hallar el valor inicial", type: "CERRADA", key: "A", rubric: "Clave A: P × 0,50 × 0,90 = 72 -> 0,45 P = 72 -> P = S/ 160,00." },
+      { num: 5, situation: "Promoción con descuentos", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Argumenta afirmaciones sobre las relaciones numéricas y las operaciones", perf: "Justifica la falsedad de afirmaciones sobre descuentos sucesivos usando ejemplos numéricos", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca NO y demuestra con ejemplo (ej. prenda S/ 100: Económica 50%+10% = 55% dscto -> S/ 45; Almacén 40%+20% = 52% dscto -> S/ 48). PARCIAL: Marca NO sin ejemplo numérico." },
+      { num: 6, situation: "Promoción con descuentos", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Comunica su comprensión sobre los números y las operaciones", perf: "Relaciona expresiones equivalentes entre porcentajes y fracciones", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Relaciona 75% con 9/12 (= 3/4) y identifica que 25% y 30% no equivalen a 6/9 (66,7%). PARCIAL: Realiza correctamente al menos la equivalencia 75% = 9/12." },
+      { num: 7, situation: "El ropero de Nilda", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Usa estrategias y procedimientos para recopilar y procesar datos", perf: "Calcula la probabilidad de eventos compuestos independientes mediante el principio multiplicativo", type: "CERRADA", key: "A", rubric: "Clave A: Blusas totales = 2+4+3 = 9 (P_algodón = 2/9); Pantalones totales = 4+3+3+1 = 11 (P_algodón = 4/11). P(ambas) = (2/9)×(4/11) = 8/99." },
+      { num: 8, situation: "Venta de anticucho", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Traduce datos y condiciones a expresiones algebraicas y gráficas", perf: "Modela una relación de proporcionalidad directa mediante una expresión lineal", type: "CERRADA", key: "A", rubric: "Clave A: Ingreso(n) = 12(n) soles." },
+      { num: 9, situation: "Venta de anticucho", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Argumenta afirmaciones sobre relaciones de cambio y equivalencia", perf: "Evalúa afirmaciones sobre proporcionalidad directa en ingresos y cantidades", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca V (6 × S/ 12 = S/ 72) y F (cada palito lleva 4 trozos según imagen/tabla, por lo que 12 palitos requieren 48 trozos, no 30). PARCIAL: 1 de 2." },
+      { num: 10, situation: "Venta de anticucho", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Comunica su comprensión sobre relaciones algebraicas", perf: "Relaciona una tabla de proporcionalidad con su gráfica cartesiana", type: "CERRADA", key: "B", rubric: "Clave B: Eje X = Cantidad de anticuchos (3, 6, 9, 12) y Eje Y = Cantidad de trozos (12, 24, 36, 48)." },
+      { num: 11, situation: "Pieza de metal", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Usa estrategias y procedimientos para orientarse en el espacio", perf: "Calcula el área total de un sólido compuesto escalonado (prismas superpuestos)", type: "CERRADA", key: "C", rubric: "Clave C: 6a = 12 -> a = 2 mm; 3x+6x+5x = 14x = 28 -> x = 2 mm. Bloques de ancho 12, 8 y 2 mm, alturas 6, 12 y 10 mm, fondo 3 mm: Área total = 2×(12×6 + 8×12 + 2×10) + 2×(12×3) + 2×(28×3) = 376 + 72 + 168 = 616 mm² (o 628 mm² según caras internas)." },
+      { num: 12, situation: "Compra de cajas", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Usa estrategias y procedimientos de estimación y cálculo", perf: "Resuelve problemas multiplicativos con decimales considerando empaques anidados", type: "CERRADA", key: "A", rubric: "Clave A: Costo de las cajas de envío: 3 grandes (3 × 0,50 = S/ 1,50) + 2 medianas (2 × 0,25 = S/ 0,50) = S/ 2,00." },
+      { num: 13, situation: "Compra de cajas", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Comunica su comprensión sobre los números y las operaciones", perf: "Identifica equivalencias monetarias con números decimales", type: "CERRADA", key: "B", rubric: "Clave B: 2×2 + 3×1 + 7×0,50 = 4 + 3 + 3,50 = S/ 10,50? Verificando D: 1×5 + 1×1 + 7×0,50 = 5 + 1 + 3,50 = 9,50; A: 2×2 + 2×1 + 3×0,50 = 7,50; C: 1×5 + 2×1 + 3×0,50 = 5 + 2 + 1,50 = S/ 8,50 -> Clave C." },
+      { num: 14, situation: "Compra de cajas", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Argumenta afirmaciones sobre las relaciones numéricas y las operaciones", perf: "Justifica la comparación de orden entre expresiones decimales", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca NO / en desacuerdo y justifica comparando décimos: S/ 50,3 = S/ 50,30 > S/ 50,24 (3 décimos es mayor que 2 décimos). PARCIAL: Responde que no está de acuerdo sin justificar." },
+      { num: 15, situation: "Compra de cajas", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Usa estrategias y procedimientos de estimación y cálculo", perf: "Selecciona el procedimiento correcto para calcular costos totales de distribución", type: "CERRADA", key: "B", rubric: "Clave B: 13 medianas × S/ 0,25 = S/ 3,25; 104 pequeñas (13×8) × S/ 0,10 = S/ 10,40 -> Total = S/ 13,65." },
+      { num: 16, situation: "Pintando el segundo piso", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Usa estrategias y procedimientos para orientarse en el espacio", perf: "Selecciona el procedimiento correcto para calcular el área lateral de un prisma trapezoidal descontando ventanas", type: "CERRADA", key: "A", rubric: "Clave A: Área trapecio frontal = ((9+6)/2)×4 = 30 m² (o 27 m² según cotas), laterales = 70 + 56 = 126 m², menos ventanas." },
+      { num: 17, situation: "Mejoras en la escuela", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Usa estrategias y procedimientos para orientarse en el espacio", perf: "Identifica la propiedad del triángulo rectángulo notable (30° y 60°) para hallar longitudes", type: "CERRADA", key: "B", rubric: "Clave B: La pared y el piso forman 90° y la escalera 60° con el piso -> triángulo rectángulo notable de 30°, 60° y 90°." },
+      { num: 18, situation: "Cercando la plantación", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Traduce datos y condiciones a expresiones algebraicas y gráficas", perf: "Modela una función cuadrática en forma canónica para maximizar áreas con perímetro fijo", type: "CERRADA", key: "B", rubric: "Clave B: Lados cercados: x y (24 - x) -> A(x) = x(24 - x) = -x² + 24x = -(x - 12)² + 144." },
+      { num: 19, situation: "Ahorros en banco", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Usa estrategias y procedimientos de estimación y cálculo", perf: "Evalúa y corrige un procedimiento de cálculo de tasa de interés simple", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca NO y explica que en un semestre (t = 1 semestre o 6 meses): si t = 6 meses, r = 0,16/6 ≈ 2,67% mensual (o 16% semestral, no 16% mensual). PARCIAL: Marca NO sin explicar el error en la unidad de tiempo." },
+      { num: 20, situation: "Control de vacunas", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Comunica su comprensión de los conceptos estadísticos y probabilísticos", perf: "Evalúa afirmaciones sobre probabilidad condicional e independencia de eventos en tablas de contingencia", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca V (Semana 1: P(B)=300/500 = 0,6 > P(A)=200/500 = 0,4) y F (sí depende de la semana: en sem. 1 es 300/500=60% y en sem. 2 es 100/250=40%). PARCIAL: 1 de 2." },
+      { num: 21, situation: "Sorteo de camisas", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Usa estrategias y procedimientos para recopilar y procesar datos", perf: "Calcula la probabilidad laplaciana a partir de una tabla de doble entrada", type: "CERRADA", key: "C", rubric: "Clave C: Total camisas = 10+5+4+6+5 = 30; Celeste de cuadros = 10 -> P = 10/30 = 1/3." },
+      { num: 22, situation: "Caja de regalo", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Usa estrategias y procedimientos para orientarse en el espacio", perf: "Calcula el área total de una pirámide cuadrangular regular", type: "CERRADA", key: "D", rubric: "Clave D: Base cuadrada lado = 12 cm -> Área base = 144 cm². Apotema pirámide BD = 8 cm -> Área lateral = 4 × (12 × 8 / 2) = 192 cm². Área total = 144 + 192 = 336 cm²." },
+      { num: 23, situation: "Caja de regalo", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Argumenta afirmaciones sobre relaciones geométricas", perf: "Evalúa afirmaciones sobre variación de áreas y relación de Euler en poliedros", type: "ABIERTA", key: "ADECUADA", rubric: "ADECUADA: Marca V (A_lat = 2·L·ap; si L se duplica y se mantiene la apotema de 8 cm, A_lat se duplica) y F (por Euler: C + V = A + 2 -> 5 + 5 = 10 ≠ 8 aristas). PARCIAL: 1 de 2." },
+      { num: 24, situation: "Diseñamos una pieza de metal", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Comunica su comprensión sobre las formas y relaciones geométricas", perf: "Identifica las vistas ortogonales (superior, frontal y lateral) de un sólido compuesto con perforación", type: "CERRADA", key: "A", rubric: "Clave A: Vista superior muestra el rectángulo base y aristas ocultas; frontal muestra el arco con perforación circular; lateral muestra rectángulo con líneas discontinuas." },
+      { num: 25, situation: "Diseño de lámparas", comp: "Resuelve problemas de Forma, movimiento y localización", compShort: "R. P. Forma, movimiento y localización", cap: "Usa estrategias y procedimientos para orientarse en el espacio", perf: "Calcula el área lateral de un prisma triangular recto aplicando el teorema de Pitágoras", type: "CERRADA", key: "D", rubric: "Clave D: Base triángulo rectángulo de catetos 30 cm y 40 cm -> hipotenusa = √(30² + 40²) = 50 cm. Perímetro base = 30+40+50 = 120 cm. Área lateral = 120 × 40 = 4800 cm²." },
+      { num: 26, situation: "Registro de masa de pacientes", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Representa datos con gráficos y medidas estadísticas o probabilísticas", perf: "Organiza 50 datos continuos en intervalos de clase con frecuencias absolutas y acumuladas", type: "CERRADA", key: "D", rubric: "Clave D: [44-54): 11, [54-64): 16 (Fi=27), [64-74): 10 (Fi=37), [74-84): 7 (Fi=44), [84-94]: 6 (Fi=50)." },
+      { num: 27, situation: "Precio de conserva de atún", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Usa estrategias y procedimientos para recopilar y procesar datos", perf: "Calcula la media aritmética de un conjunto de precios expresados en decimales", type: "CERRADA", key: "D", rubric: "Clave D: (6,50 + 5,40 + 4,80 + 5,00 + 4,90 + 5,10 + 6,90 + 7,10 + 7,40) / 9 = 53,10 / 9 = S/ 5,90." },
+      { num: 28, situation: "Atención de nacimientos", comp: "Resuelve problemas de Gestión de datos e incertidumbre", compShort: "R. P. Gestión de datos e incertidumbre", cap: "Representa datos con gráficos y medidas estadísticas o probabilísticas", perf: "Representa el espacio muestral de un experimento compuesto mediante un diagrama de árbol", type: "CERRADA", key: "A", rubric: "Clave A: Diagrama de árbol binario con 2 salas (S1, S2) × 2 colores (C1, C2) × 2 alimentaciones (A1, A2) = 8 ramas." },
+      { num: 29, situation: "Tarifas de envío", comp: "Resuelve problemas de Cantidad", compShort: "R. P. Cantidad", cap: "Usa estrategias y procedimientos de estimación y cálculo", perf: "Resuelve problemas con tarifas escalonadas y redondeo por exceso", type: "CERRADA", key: "C", rubric: "Clave C: 1/4 de 60 = 15 libros × 0,5 kg = 7,5 kg a Ucayali (Zona 3, >5 a 15 kg) = S/ 9,20. Resto: 45 libros × 0,5 kg = 22,5 kg a Huánuco (Zona 1, >15 a 25 kg) = S/ 8,20. Total = 9,20 + 8,20 = S/ 17,40." },
+      { num: 30, situation: "Balanza en equilibrio", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Traduce datos y condiciones a expresiones algebraicas y gráficas", perf: "Establece relaciones de equivalencia numérica en balanzas", type: "CERRADA", key: "A", rubric: "Clave A: En Balanza A, pesa negra = 2 + 2 + 1 = 5 kg. En la 1.ª balanza: 5 + 5 = 10 kg y 3 + 7 = 10 kg (en equilibrio)." },
+      { num: 31, situation: "Balanza en equilibrio", comp: "Resuelve problemas de Regularidad, equivalencia y cambio", compShort: "R. P. Regularidad, equivalencia y cambio", cap: "Usa estrategias y procedimientos para encontrar reglas generales", perf: "Resuelve sistemas de equivalencias simbólicas mediante sustitución", type: "CERRADA", key: "C", rubric: "Clave C: Sea r=rayada horizontal (2c), x=cuadriculada (2r+2c = 6c), v=vertical (x+r+c = 9c). La pesa retirada de B vale 6c (= 3 rayadas horizontales r). En A se retiran las tres pesas rayadas horizontales." }
+    ];
+
+    const MATRICES_BY_GRADE = {
+      "1°": MATRIX_1RO,
+      "2°": MATRIX_2DO,
+      "3°": MATRIX_3RO,
+      "4°": MATRIX_4TO,
+      "5°": MATRIX_5TO
+    };
+
+    function getCurrentMatrix() {
+      return MATRICES_BY_GRADE[appState.currentGrade] || MATRIX_1RO;
+    }
+
+    const COMPETENCIAS_LIST = [
+      "Resuelve problemas de Cantidad",
+      "Resuelve problemas de Regularidad, equivalencia y cambio",
+      "Resuelve problemas de Forma, movimiento y localización",
+      "Resuelve problemas de Gestión de datos e incertidumbre"
+    ];
+
+    // =========================================================================
+    // 2. ESTADO DE LA APLICACIÓN Y PERSISTENCIA EN LOCALSTORAGE
+    // =========================================================================
+    const STORAGE_KEY = "minedu_mat_secundaria_diagnostica_v2";
+
+    let appState = {
+      meta: {
+        sections: ["A", "B", "C", "D", "E"]
+      },
+      currentGrade: "1°",
+      currentSection: "A",
+      // data["1°_A"] = [ { id, name, answers: { 1: "ADECUADA", 2: "D", ... } } ]
+      data: {}
+    };
+
+    // Estado de los segmentadores (Resultado 3)
+    let slicers = {
+      student: null,
+      competencia: null,
+      capacidad: null,
+      valoracion: null,
+      pregunta: null
+    };
+
+    let charts = {};
+    let currentModalStudentIdx = 0;
+
+    function getAulaKey(grade = appState.currentGrade, section = appState.currentSection) {
+      return `${grade}_${section}`;
+    }
+
+    function getCurrentStudents() {
+      const key = getAulaKey();
+      if (!appState.data[key]) {
+        appState.data[key] = [];
+      }
+      return appState.data[key];
+    }
+
+    function saveState() {
+      guardarLocal();
+      pushSeccion();
+    }
+
+    function guardarLocal() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.error("Error guardando en localStorage:", e);
+      }
+    }
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          appState = { ...appState, ...parsed };
+        }
+      } catch (e) {
+        console.error("Error cargando localStorage:", e);
+      }
+      // Sincronizar inputs UI
+      const gradeSel = document.getElementById("gradeSelect");
+      if (gradeSel && MATRICES_BY_GRADE[appState.currentGrade]) {
+        gradeSel.value = appState.currentGrade;
+      } else {
+        appState.currentGrade = "1°";
+      }
+      rebuildSectionDropdown();
+      updateGradeDynamicLabels();
+    }
+
+    function updateGradeDynamicLabels() {
+      const matrix = getCurrentMatrix();
+      const totalQ = matrix.length;
+      const g = appState.currentGrade;
+      const gradeOrdinal = (g === "1°" || g === "3°") ? `${g[0]}.<sup>er</sup>` : `${g[0]}.°`;
+
+      const headerTitle = document.getElementById("headerTitleGrade");
+      if (headerTitle) {
+        headerTitle.innerHTML = `Evaluación Diagnóstica de Matemática — ${gradeOrdinal} Grado de Secundaria`;
+      }
+      const btnRubric = document.getElementById("btnOpenRubric");
+      if (btnRubric) {
+        btnRubric.innerHTML = `
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          Matriz, Claves y Rúbricas (${totalQ} ítems)
+        `;
+      }
+      const badgePreg = document.getElementById("badgeNumPreguntas");
+      if (badgePreg) badgePreg.textContent = `${totalQ} Preguntas`;
+
+      const titleRes2 = document.getElementById("titleResultado2");
+      if (titleRes2) titleRes2.textContent = `Resultado 2: Análisis por Capacidades y Desempeños (${totalQ} Preguntas)`;
+
+      const subDes = document.getElementById("subDesempenosRange");
+      if (subDes) subDes.textContent = `Ordenado de P1 a P${totalQ} según Matriz Oficial MINEDU`;
+
+      const slicerPregTitle = document.getElementById("slicerPreguntaTitle");
+      if (slicerPregTitle) slicerPregTitle.textContent = `Pregunta (P1 – P${totalQ})`;
+
+      const simonAllTitle = document.getElementById("simonAllSectionsTitle");
+      if (simonAllTitle) simonAllTitle.textContent = `Consolidado General de la I.E. (Todas las secciones registradas en ${g} Secundaria)`;
+
+      const modalSub = document.getElementById("modalSubCountText");
+      if (modalSub) modalSub.textContent = `Ingresa o actualiza las ${totalQ} respuestas de un estudiante`;
+
+      const rubricTitle = document.getElementById("rubricModalTitle");
+      if (rubricTitle) rubricTitle.textContent = `Matriz Oficial, Claves y Criterios de Evaluación — Matemática ${g} Secundaria`;
+    }
+
+    function rebuildSectionDropdown() {
+      const sel = document.getElementById("sectionSelect");
+      sel.innerHTML = "";
+      appState.meta.sections.forEach(sec => {
+        const opt = document.createElement("option");
+        opt.value = sec;
+        opt.textContent = `Sección ${sec}`;
+        if (sec === appState.currentSection) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+
+    function onGradeSectionChange() {
+      appState.currentGrade = document.getElementById("gradeSelect").value;
+      appState.currentSection = document.getElementById("sectionSelect").value;
+      slicers = { student: null, competencia: null, capacidad: null, valoracion: null, pregunta: null };
+      updateGradeDynamicLabels();
+      guardarLocal();
+      escucharSeccion();
+      renderMatrixTable();
+      recalculateAll();
+    }
+
+    // =========================================================================
+    // 3. MOTOR DE EVALUACIÓN Y CALIFICACIÓN AUTOMÁTICA (DINÁMICO POR GRADO)
+    // =========================================================================
+    function evaluateAnswer(qMeta, rawVal) {
+      const val = (rawVal || "").toString().trim().toUpperCase();
+      if (!val || val === "-" || val === "SR" || val === "SIN RESPUESTA") {
+        return {
+          status: "SIN_RESPUESTA",
+          label: qMeta.type === "CERRADA" ? "SIN RESPUESTA-CERRADA" : "SIN RESPUESTA-ABIERTA",
+          shortLabel: "SR",
+          isAchieved: false,
+          isPartial: false,
+          isWrong: false
+        };
+      }
+
+      if (qMeta.type === "CERRADA") {
+        if (val === qMeta.key) {
+          return {
+            status: "CORRECTA",
+            label: "CORRECTA",
+            shortLabel: "✓",
+            isAchieved: true,
+            isPartial: false,
+            isWrong: false
+          };
+        } else {
+          return {
+            status: "INCORRECTA",
+            label: "INCORRECTA",
+            shortLabel: "✗",
+            isAchieved: false,
+            isPartial: false,
+            isWrong: true
+          };
+        }
+      } else {
+        // ABIERTA
+        if (val === "ADECUADA") {
+          return {
+            status: "ADECUADA",
+            label: "ADECUADA",
+            shortLabel: "✓",
+            isAchieved: true,
+            isPartial: false,
+            isWrong: false
+          };
+        } else if (val === "PARCIAL") {
+          return {
+            status: "PARCIAL",
+            label: "PARCIAL",
+            shortLabel: "◐",
+            isAchieved: false,
+            isPartial: true,
+            isWrong: false
+          };
+        } else {
+          return {
+            status: "INADECUADA",
+            label: "INADECUADA",
+            shortLabel: "✗",
+            isAchieved: false,
+            isPartial: false,
+            isWrong: true
+          };
+        }
+      }
+    }
+
+    function getStudentSummary(student) {
+      const matrix = getCurrentMatrix();
+      const totalQ = matrix.length;
+      let achieved = 0; // Correctas + Adecuadas
+      let partial = 0;  // Parciales
+      let wrong = 0;    // Incorrectas + Inadecuadas
+      let sr = 0;       // Sin respuesta
+
+      const compStats = {};
+      COMPETENCIAS_LIST.forEach(c => {
+        compStats[c] = { achieved: 0, partial: 0, wrong: 0, sr: 0, total: 0 };
+      });
+
+      matrix.forEach(q => {
+        const res = evaluateAnswer(q, student.answers[q.num]);
+        compStats[q.comp].total++;
+        if (res.isAchieved) {
+          achieved++;
+          compStats[q.comp].achieved++;
+        } else if (res.isPartial) {
+          partial++;
+          compStats[q.comp].partial++;
+        } else if (res.isWrong) {
+          wrong++;
+          compStats[q.comp].wrong++;
+        } else {
+          sr++;
+          compStats[q.comp].sr++;
+        }
+      });
+
+      // Porcentaje de logro (Adecuadas/Correctas + 0.5 * Parciales) sobre total de ítems del grado
+      const scorePoints = achieved + (partial * 0.5);
+      const pct = totalQ > 0 ? Math.round((scorePoints / totalQ) * 100) : 0;
+      const threshold = parseInt(document.getElementById("simonThresholdSelect")?.value || "50", 10);
+      const isPrevio = pct < threshold;
+
+      return { achieved, partial, wrong, sr, scorePoints, pct, isPrevio, compStats };
+    }
+
+    // =========================================================================
+    // 4. RENDERIZADO DE LA TABLA MATRIZ (PESTAÑA 1: HOJA 2 DEL EXCEL)
+    // =========================================================================
+    function renderMatrixTable() {
+      const thead = document.getElementById("matrixTableHead");
+      const tbody = document.getElementById("matrixTableBody");
+      const students = getCurrentStudents();
+      const matrix = getCurrentMatrix();
+
+      // Construir cabecera con colores diferenciados por tipo de pregunta
+      let headHtml = `
+        <tr class="bg-slate-900 text-white text-[11px]">
+          <th class="sticky-col-1 bg-slate-900 p-2.5 text-center w-11 border-r border-slate-700">N.°</th>
+          <th class="sticky-col-2 bg-slate-900 p-2.5 text-left min-w-[210px] border-r border-slate-700">Apellidos y Nombres del Estudiante</th>
+      `;
+
+      matrix.forEach(q => {
+        const isClosed = q.type === "CERRADA";
+        const bgClass = isClosed ? "bg-blue-950 text-blue-100" : "bg-purple-950 text-purple-100";
+        const badgeText = isClosed ? `Clave: ${q.key}` : "Abierta";
+        headHtml += `
+          <th class="${bgClass} p-1.5 text-center min-w-[66px] border-r border-slate-700/80" title="P${q.num} - ${q.situation} (${q.comp})">
+            <div class="font-extrabold text-xs">P${q.num}</div>
+            <div class="text-[9px] font-medium opacity-80">${badgeText}</div>
+          </th>
+        `;
+      });
+
+      headHtml += `
+          <th class="bg-emerald-900 text-emerald-100 p-2 text-center min-w-[68px] border-l border-slate-700">Logradas</th>
+          <th class="bg-amber-900 text-amber-100 p-2 text-center min-w-[64px]">Parcial</th>
+          <th class="bg-rose-900 text-rose-100 p-2 text-center min-w-[68px]">Inadec./Inc</th>
+          <th class="bg-slate-800 text-slate-200 p-2 text-center min-w-[56px]">SR</th>
+          <th class="bg-indigo-900 text-indigo-100 p-2 text-center min-w-[72px]">% Logro</th>
+          <th class="bg-slate-900 text-slate-200 p-2 text-center min-w-[115px]">Situación</th>
+          <th class="bg-slate-900 text-slate-300 p-2 text-center w-12">Acción</th>
+        </tr>
+      `;
+      thead.innerHTML = headHtml;
+
+      if (students.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="${matrix.length + 9}" class="p-10 text-center bg-white">
+              <div class="max-w-md mx-auto space-y-3">
+                <p class="text-sm font-bold text-slate-700">No hay estudiantes registrados en ${appState.currentGrade} Secundaria — Sección "${appState.currentSection}"</p>
+                <p class="text-xs text-slate-500">Genera la tabla con la lista de estudiantes del colegio, o carga tu nómina desde Excel o pegando los nombres.</p>
+                <div class="flex justify-center gap-2 pt-1">
+                  <button onclick="openImportModal()" class="px-3.5 py-2 rounded-lg bg-blue-600 text-white font-bold text-xs hover:bg-blue-500">Cargar Estudiantes</button>
+                  <button onclick="generarTabla()" class="px-3.5 py-2 rounded-lg bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-500">Generar tabla (lista del colegio)</button>
+                </div>
+              </div>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      let bodyHtml = "";
+      students.forEach((st, idx) => {
+        const sum = getStudentSummary(st);
+        bodyHtml += `<tr class="hover:bg-blue-50/40 transition-colors bg-white" id="row-student-${idx}">`;
+        bodyHtml += `<td class="sticky-col-1 bg-slate-50 p-2 text-center font-bold text-slate-600 border-r border-slate-200">${idx + 1}</td>`;
+        bodyHtml += `
+          <td class="sticky-col-2 bg-white p-1.5 border-r border-slate-200">
+            <input type="text" value="${escapeHtml(st.name)}" onchange="updateStudentName(${idx}, this.value)"
+              class="w-full px-2 py-1 rounded text-xs font-semibold text-slate-800 bg-transparent hover:bg-slate-100 focus:bg-white focus:ring-1 focus:ring-blue-500 focus:outline-none" />
+          </td>
+        `;
+
+        matrix.forEach(q => {
+          const curVal = st.answers[q.num] || "";
+          const evalObj = evaluateAnswer(q, curVal);
+          const cellStyle = getCellColorClasses(evalObj.status);
+
+          if (q.type === "CERRADA") {
+            bodyHtml += `
+              <td class="p-1 border-r border-slate-200 text-center">
+                <select onchange="updateCellAnswer(${idx}, ${q.num}, this.value)"
+                  class="cell-select w-full py-1 px-1 rounded font-extrabold text-xs border ${cellStyle}">
+                  <option value="" ${curVal === "" ? "selected" : ""}>-</option>
+                  <option value="A" ${curVal === "A" ? "selected" : ""}>A ${q.key === "A" ? "✓" : ""}</option>
+                  <option value="B" ${curVal === "B" ? "selected" : ""}>B ${q.key === "B" ? "✓" : ""}</option>
+                  <option value="C" ${curVal === "C" ? "selected" : ""}>C ${q.key === "C" ? "✓" : ""}</option>
+                  <option value="D" ${curVal === "D" ? "selected" : ""}>D ${q.key === "D" ? "✓" : ""}</option>
+                </select>
+              </td>
+            `;
+          } else {
+            bodyHtml += `
+              <td class="p-1 border-r border-slate-200 text-center">
+                <select onchange="updateCellAnswer(${idx}, ${q.num}, this.value)"
+                  class="cell-select w-full py-1 px-0.5 rounded font-bold text-[10px] border ${cellStyle}">
+                  <option value="" ${curVal === "" ? "selected" : ""}>-</option>
+                  <option value="ADECUADA" ${curVal === "ADECUADA" ? "selected" : ""}>ADEC.</option>
+                  <option value="PARCIAL" ${curVal === "PARCIAL" ? "selected" : ""}>PARC.</option>
+                  <option value="INADECUADA" ${curVal === "INADECUADA" ? "selected" : ""}>INAD.</option>
+                </select>
+              </td>
+            `;
+          }
+        });
+
+        const badgeSit = sum.isPrevio
+          ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[10px]">Previo al grado</span>`
+          : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-bold text-[10px]">Logrado</span>`;
+
+        bodyHtml += `
+          <td id="st-ach-${idx}" class="p-2 text-center font-extrabold text-emerald-700 bg-emerald-50/50 border-l border-slate-200">${sum.achieved}</td>
+          <td id="st-par-${idx}" class="p-2 text-center font-bold text-amber-700 bg-amber-50/50">${sum.partial}</td>
+          <td id="st-wro-${idx}" class="p-2 text-center font-bold text-rose-700 bg-rose-50/50">${sum.wrong}</td>
+          <td id="st-sr-${idx}" class="p-2 text-center font-semibold text-slate-500">${sum.sr}</td>
+          <td id="st-pct-${idx}" class="p-2 text-center font-extrabold text-indigo-800 bg-indigo-50/50">${sum.pct}%</td>
+          <td id="st-sit-${idx}" class="p-2 text-center">${badgeSit}</td>
+          <td class="p-2 text-center">
+            <button onclick="deleteStudentRow(${idx})" title="Eliminar estudiante" class="text-rose-500 hover:text-rose-700 font-bold px-1.5 py-0.5 rounded hover:bg-rose-50">✕</button>
+          </td>
+        </tr>`;
+      });
+
+      tbody.innerHTML = bodyHtml;
+    }
+
+    function getCellColorClasses(status) {
+      switch (status) {
+        case "CORRECTA":
+        case "ADECUADA":
+          return "bg-emerald-100 text-emerald-900 border-emerald-400";
+        case "PARCIAL":
+          return "bg-amber-100 text-amber-900 border-amber-400";
+        case "INCORRECTA":
+        case "INADECUADA":
+          return "bg-rose-100 text-rose-900 border-rose-400";
+        default:
+          return "bg-slate-50 text-slate-500 border-slate-200";
+      }
+    }
+
+    function updateStudentName(idx, newName) {
+      const students = getCurrentStudents();
+      if (students[idx]) {
+        students[idx].name = newName.trim() || `Estudiante ${idx + 1}`;
+        saveState();
+        recalculateAll();
+      }
+    }
+
+    function updateCellAnswer(studentIdx, qNum, newVal) {
+      const students = getCurrentStudents();
+      const matrix = getCurrentMatrix();
+      if (!students[studentIdx]) return;
+      students[studentIdx].answers[qNum] = newVal;
+      saveState();
+
+      // Actualizar estilo visual de la celda y totales de fila sin perder foco
+      const qMeta = matrix.find(q => q.num === qNum);
+      const evalObj = evaluateAnswer(qMeta, newVal);
+      const row = document.getElementById(`row-student-${studentIdx}`);
+      if (row) {
+        const selects = row.querySelectorAll("select.cell-select");
+        const targetSel = selects[qNum - 1];
+        if (targetSel) {
+          targetSel.className = `cell-select w-full py-1 ${qMeta.type === "CERRADA" ? "px-1 text-xs font-extrabold" : "px-0.5 text-[10px] font-bold"} rounded border ${getCellColorClasses(evalObj.status)}`;
+        }
+        const sum = getStudentSummary(students[studentIdx]);
+        document.getElementById(`st-ach-${studentIdx}`).textContent = sum.achieved;
+        document.getElementById(`st-par-${studentIdx}`).textContent = sum.partial;
+        document.getElementById(`st-wro-${studentIdx}`).textContent = sum.wrong;
+        document.getElementById(`st-sr-${studentIdx}`).textContent = sum.sr;
+        document.getElementById(`st-pct-${studentIdx}`).textContent = `${sum.pct}%`;
+        document.getElementById(`st-sit-${studentIdx}`).innerHTML = sum.isPrevio
+          ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[10px]">Previo al grado</span>`
+          : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-bold text-[10px]">Logrado</span>`;
+      }
+
+      recalculateAll();
+    }
+
+    function addEmptyStudentRow() {
+      const students = getCurrentStudents();
+      students.push({
+        id: Date.now(),
+        name: `ESTUDIANTE ${students.length + 1}`,
+        answers: {}
+      });
+      saveState();
+      renderMatrixTable();
+      recalculateAll();
+      showToast("Nueva fila agregada.", "info");
+    }
+
+    function deleteStudentRow(idx) {
+      const students = getCurrentStudents();
+      students.splice(idx, 1);
+      saveState();
+      renderMatrixTable();
+      recalculateAll();
+      showToast("Estudiante eliminado de la sección.", "info");
+    }
+
+    function askClearSection() {
+      document.getElementById("confirmModalTitle").textContent = `Limpiar datos de ${appState.currentGrade} "${appState.currentSection}"`;
+      document.getElementById("confirmModalText").textContent = "Se eliminarán todos los estudiantes y respuestas registradas en esta sección. Esta acción no afecta a las demás secciones.";
+      const yesBtn = document.getElementById("confirmModalYesBtn");
+      yesBtn.onclick = () => {
+        appState.data[getAulaKey()] = [];
+        saveState();
+        renderMatrixTable();
+        recalculateAll();
+        closeModal("confirmModal");
+        showToast("Sección limpiada correctamente.", "info");
+      };
+      openModal("confirmModal");
+    }
+
+    // =========================================================================
+    // 5. CÁLCULOS ESTADÍSTICOS GLOBALES Y ACTUALIZACIÓN DE TODAS LAS VISTAS
+    // =========================================================================
+    function recalculateAll() {
+      const students = getCurrentStudents();
+      const matrix = getCurrentMatrix();
+      const totalQ = matrix.length;
+      const totalEst = students.length;
+      const totalItems = totalEst * totalQ;
+
+      let globalAchieved = 0;
+      let globalPartial = 0;
+      let globalWrong = 0;
+      let globalSR = 0;
+      let totalPrevio = 0;
+
+      // Estadísticas por competencia
+      const compData = {};
+      COMPETENCIAS_LIST.forEach(c => {
+        compData[c] = {
+          name: c,
+          questions: [],
+          achieved: 0, partial: 0, wrong: 0, sr: 0, total: 0,
+          closedCorrect: 0, closedWrong: 0, closedSR: 0, closedTotal: 0,
+          openAdecuada: 0, openParcial: 0, openInadecuada: 0, openSR: 0, openTotal: 0
+        };
+      });
+
+      // Estadísticas por pregunta
+      const qStats = matrix.map(q => ({
+        ...q,
+        achieved: 0,
+        partial: 0,
+        wrong: 0,
+        sr: 0
+      }));
+
+      let closedItemsPerStudent = 0;
+      let openItemsPerStudent = 0;
+
+      matrix.forEach(q => {
+        compData[q.comp].questions.push(`P${q.num}`);
+        if (q.type === "CERRADA") closedItemsPerStudent++;
+        else openItemsPerStudent++;
+      });
+
+      const subCerradas = document.getElementById("subCerradasCount");
+      if (subCerradas) subCerradas.textContent = `${closedItemsPerStudent} ítems de opción múltiple (Correcta / Incorrecta / SR)`;
+      const subAbiertas = document.getElementById("subAbiertasCount");
+      if (subAbiertas) subAbiertas.textContent = `${openItemsPerStudent} ítems abiertos/dicotómicos (Adecuada / Parcial / Inadecuada / SR)`;
+
+      students.forEach(st => {
+        const sum = getStudentSummary(st);
+        if (sum.isPrevio) totalPrevio++;
+
+        matrix.forEach((q, qIdx) => {
+          const ev = evaluateAnswer(q, st.answers[q.num]);
+          const cObj = compData[q.comp];
+          const qObj = qStats[qIdx];
+
+          cObj.total++;
+          if (ev.isAchieved) {
+            globalAchieved++;
+            cObj.achieved++;
+            qObj.achieved++;
+          } else if (ev.isPartial) {
+            globalPartial++;
+            cObj.partial++;
+            qObj.partial++;
+          } else if (ev.isWrong) {
+            globalWrong++;
+            cObj.wrong++;
+            qObj.wrong++;
+          } else {
+            globalSR++;
+            cObj.sr++;
+            qObj.sr++;
+          }
+
+          if (q.type === "CERRADA") {
+            cObj.closedTotal++;
+            if (ev.status === "CORRECTA") cObj.closedCorrect++;
+            else if (ev.status === "INCORRECTA") cObj.closedWrong++;
+            else cObj.closedSR++;
+          } else {
+            cObj.openTotal++;
+            if (ev.status === "ADECUADA") cObj.openAdecuada++;
+            else if (ev.status === "PARCIAL") cObj.openParcial++;
+            else if (ev.status === "INADECUADA") cObj.openInadecuada++;
+            else cObj.openSR++;
+          }
+        });
+      });
+
+      // Actualizar KPIs superiores
+      const pct = (n) => totalItems > 0 ? ((n / totalItems) * 100).toFixed(1) : "0.0";
+      document.getElementById("kpiAula").textContent = `${appState.currentGrade} Sec. — "${appState.currentSection}"`;
+      document.getElementById("kpiTotalEst").textContent = `${totalEst} estudiante${totalEst === 1 ? "" : "s"}`;
+      document.getElementById("kpiAdecuadas").innerHTML = `${globalAchieved} <span class="text-xs font-semibold">(${pct(globalAchieved)}%)</span>`;
+      document.getElementById("kpiParciales").innerHTML = `${globalPartial} <span class="text-xs font-semibold">(${pct(globalPartial)}%)</span>`;
+      document.getElementById("kpiInadecuadas").innerHTML = `${globalWrong} <span class="text-xs font-semibold">(${pct(globalWrong)}%)</span>`;
+      document.getElementById("kpiSinResp").innerHTML = `${globalSR} <span class="text-xs font-semibold">(${pct(globalSR)}%)</span>`;
+      document.getElementById("kpiPrevioGrado").innerHTML = `${totalPrevio} <span class="text-xs font-semibold">de ${totalEst} est.</span>`;
+
+      // Actualizar pestañas de reportes
+      renderResultado1(compData);
+      renderResultado2(qStats);
+      renderResultado3();
+      renderSimonReport(students, totalPrevio);
+    }
+
+    // =========================================================================
+    // 6. RENDERIZADO RESULTADO 1 (GRÁFICOS RADAR Y BARRAS + TABLA)
+    // =========================================================================
+    function renderResultado1(compData) {
+      const logradasPct = COMPETENCIAS_LIST.map(c => {
+        const d = compData[c];
+        return d.total > 0 ? +(((d.achieved + d.partial) / d.total) * 100).toFixed(1) : 0;
+      });
+      const inadecuadasPct = COMPETENCIAS_LIST.map(c => {
+        const d = compData[c];
+        return d.total > 0 ? +((d.wrong / d.total) * 100).toFixed(1) : 0;
+      });
+      const srPct = COMPETENCIAS_LIST.map(c => {
+        const d = compData[c];
+        return d.total > 0 ? +((d.sr / d.total) * 100).toFixed(1) : 0;
+      });
+
+      // 1. Gráfico Radar
+      if (charts.radar) charts.radar.destroy();
+      const ctxRadar = document.getElementById("chartRadarCompetencias").getContext("2d");
+      charts.radar = new Chart(ctxRadar, {
+        type: "radar",
+        data: {
+          labels: ["R. P. Cantidad", "R. P. Regularidad", "R. P. Forma y Mov.", "R. P. Gestión Datos"],
+          datasets: [
+            {
+              label: "ADECUADA-CORRECTA-PARCIAL (%)",
+              data: logradasPct,
+              borderColor: "#34d399",
+              backgroundColor: "rgba(52, 211, 153, 0.22)",
+              borderWidth: 2.5,
+              pointBackgroundColor: "#34d399"
+            },
+            {
+              label: "INADECUADA-INCORRECTA (%)",
+              data: inadecuadasPct,
+              borderColor: "#60a5fa",
+              backgroundColor: "rgba(96, 165, 250, 0.22)",
+              borderWidth: 2.5,
+              pointBackgroundColor: "#60a5fa"
+            },
+            {
+              label: "SIN RESPUESTA (%)",
+              data: srPct,
+              borderColor: "#fb923c",
+              backgroundColor: "rgba(251, 146, 60, 0.22)",
+              borderWidth: 2,
+              pointBackgroundColor: "#fb923c"
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            r: {
+              min: 0,
+              max: 100,
+              ticks: { color: "#cbd5e1", backdropColor: "transparent", stepSize: 20, font: { size: 10 } },
+              grid: { color: "rgba(255,255,255,0.15)" },
+              angleLines: { color: "rgba(255,255,255,0.2)" },
+              pointLabels: { color: "#f8fafc", font: { size: 10, weight: "bold" } }
+            }
+          },
+          plugins: {
+            legend: { labels: { color: "#e2e8f0", font: { size: 10 } } }
+          }
+        }
+      });
+
+      // 2. Gráfico Barras Cerradas
+      const cClosedInc = COMPETENCIAS_LIST.map(c => compData[c].closedTotal > 0 ? +((compData[c].closedWrong / compData[c].closedTotal) * 100).toFixed(1) : 0);
+      const cClosedCor = COMPETENCIAS_LIST.map(c => compData[c].closedTotal > 0 ? +((compData[c].closedCorrect / compData[c].closedTotal) * 100).toFixed(1) : 0);
+      const cClosedSR = COMPETENCIAS_LIST.map(c => compData[c].closedTotal > 0 ? +((compData[c].closedSR / compData[c].closedTotal) * 100).toFixed(1) : 0);
+
+      if (charts.closed) charts.closed.destroy();
+      charts.closed = new Chart(document.getElementById("chartBarrasCerradas").getContext("2d"), {
+        type: "bar",
+        data: {
+          labels: ["Cantidad", "Regularidad", "Forma y Mov.", "Gestión Datos"],
+          datasets: [
+            { label: "CORRECTA (%)", data: cClosedCor, backgroundColor: "#10b981", borderRadius: 4 },
+            { label: "INCORRECTA (%)", data: cClosedInc, backgroundColor: "#3b82f6", borderRadius: 4 },
+            { label: "SIN RESPUESTA (%)", data: cClosedSR, backgroundColor: "#94a3b8", borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { y: { beginAtZero: true, max: 100, ticks: { callback: v => v + "%" } } },
+          plugins: { legend: { position: "bottom", labels: { font: { size: 10 } } } }
+        }
+      });
+
+      // 3. Gráfico Barras Abiertas
+      const cOpenAde = COMPETENCIAS_LIST.map(c => compData[c].openTotal > 0 ? +((compData[c].openAdecuada / compData[c].openTotal) * 100).toFixed(1) : 0);
+      const cOpenPar = COMPETENCIAS_LIST.map(c => compData[c].openTotal > 0 ? +((compData[c].openParcial / compData[c].openTotal) * 100).toFixed(1) : 0);
+      const cOpenIna = COMPETENCIAS_LIST.map(c => compData[c].openTotal > 0 ? +((compData[c].openInadecuada / compData[c].openTotal) * 100).toFixed(1) : 0);
+      const cOpenSR = COMPETENCIAS_LIST.map(c => compData[c].openTotal > 0 ? +((compData[c].openSR / compData[c].openTotal) * 100).toFixed(1) : 0);
+
+      if (charts.open) charts.open.destroy();
+      charts.open = new Chart(document.getElementById("chartBarrasAbiertas").getContext("2d"), {
+        type: "bar",
+        data: {
+          labels: ["Cantidad", "Regularidad", "Forma y Mov.", "Gestión Datos"],
+          datasets: [
+            { label: "ADECUADA (%)", data: cOpenAde, backgroundColor: "#10b981", borderRadius: 4 },
+            { label: "PARCIAL (%)", data: cOpenPar, backgroundColor: "#f59e0b", borderRadius: 4 },
+            { label: "INADECUADA (%)", data: cOpenIna, backgroundColor: "#ef4444", borderRadius: 4 },
+            { label: "SIN RESP. (%)", data: cOpenSR, backgroundColor: "#94a3b8", borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { y: { beginAtZero: true, max: 100, ticks: { callback: v => v + "%" } } },
+          plugins: { legend: { position: "bottom", labels: { font: { size: 10 } } } }
+        }
+      });
+
+      // Tabla resumen por competencia
+      const tbody = document.getElementById("tableCompetenciasResumen");
+      tbody.innerHTML = COMPETENCIAS_LIST.map(c => {
+        const d = compData[c];
+        const p = (n) => d.total > 0 ? ((n / d.total) * 100).toFixed(1) : "0.0";
+        const logroTotal = d.total > 0 ? (((d.achieved + d.partial * 0.5) / d.total) * 100).toFixed(1) : "0.0";
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="p-3 font-bold text-slate-900">${d.name}</td>
+            <td class="p-3 text-center text-slate-600 font-mono text-[11px]">${d.questions.join(", ")}</td>
+            <td class="p-3 text-center font-bold text-emerald-700">${d.achieved} (${p(d.achieved)}%)</td>
+            <td class="p-3 text-center font-bold text-amber-700">${d.partial} (${p(d.partial)}%)</td>
+            <td class="p-3 text-center font-bold text-rose-700">${d.wrong} (${p(d.wrong)}%)</td>
+            <td class="p-3 text-center text-slate-600">${d.sr} (${p(d.sr)}%)</td>
+            <td class="p-3 text-center font-extrabold text-indigo-800">${logroTotal}%</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    // =========================================================================
+    // 7. RENDERIZADO RESULTADO 2 (CAPACIDADES Y DESEMPEÑOS)
+    // =========================================================================
+    function renderResultado2(qStats) {
+      const totalEst = getCurrentStudents().length;
+
+      // Generar 4 gráficos por capacidad
+      const chartConfigs = [
+        { comp: COMPETENCIAS_LIST[0], canvasId: "chartCapCantidad", chartKey: "cap1" },
+        { comp: COMPETENCIAS_LIST[1], canvasId: "chartCapRegularidad", chartKey: "cap2" },
+        { comp: COMPETENCIAS_LIST[2], canvasId: "chartCapForma", chartKey: "cap3" },
+        { comp: COMPETENCIAS_LIST[3], canvasId: "chartCapGestion", chartKey: "cap4" }
+      ];
+
+      chartConfigs.forEach(cfg => {
+        const items = qStats.filter(q => q.comp === cfg.comp);
+        const capMap = {};
+        items.forEach(it => {
+          if (!capMap[it.cap]) {
+            capMap[it.cap] = { achieved: 0, partial: 0, wrong: 0, sr: 0 };
+          }
+          capMap[it.cap].achieved += it.achieved;
+          capMap[it.cap].partial += it.partial;
+          capMap[it.cap].wrong += it.wrong;
+          capMap[it.cap].sr += it.sr;
+        });
+
+        const caps = Object.keys(capMap);
+        const shortCaps = caps.map(c => c.length > 34 ? c.slice(0, 32) + "…" : c);
+
+        if (charts[cfg.chartKey]) charts[cfg.chartKey].destroy();
+        charts[cfg.chartKey] = new Chart(document.getElementById(cfg.canvasId).getContext("2d"), {
+          type: "bar",
+          data: {
+            labels: shortCaps,
+            datasets: [
+              { label: "Adecuada / Correcta", data: caps.map(c => capMap[c].achieved), backgroundColor: "#10b981", borderRadius: 4 },
+              { label: "Parcial", data: caps.map(c => capMap[c].partial), backgroundColor: "#f59e0b", borderRadius: 4 },
+              { label: "Inadecuada / Incorrecta", data: caps.map(c => capMap[c].wrong), backgroundColor: "#ef4444", borderRadius: 4 },
+              { label: "Sin Respuesta", data: caps.map(c => capMap[c].sr), backgroundColor: "#94a3b8", borderRadius: 4 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { ticks: { font: { size: 9 } } },
+              y: { beginAtZero: true, ticks: { precision: 0 } }
+            },
+            plugins: { legend: { position: "bottom", labels: { font: { size: 10 } } } }
+          }
+        });
+      });
+
+      // Tabla de desempeños del grado
+      const tbody = document.getElementById("tableDesempenosBody");
+      tbody.innerHTML = qStats.map(q => {
+        const pct = totalEst > 0 ? Math.round(((q.achieved + q.partial * 0.5) / totalEst) * 100) : 0;
+        const pctColor = pct >= 60 ? "bg-emerald-100 text-emerald-900" : (pct >= 40 ? "bg-amber-100 text-amber-900" : "bg-rose-100 text-rose-900");
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="p-2.5 text-center font-extrabold text-slate-900">P${q.num}</td>
+            <td class="p-2.5 font-semibold text-slate-700">${q.situation}</td>
+            <td class="p-2.5 text-slate-600">${q.compShort}</td>
+            <td class="p-2.5 text-slate-700 font-medium">${q.cap}</td>
+            <td class="p-2.5 text-slate-600">${q.perf}</td>
+            <td class="p-2.5 text-center font-bold">${q.key}</td>
+            <td class="p-2.5 text-center font-bold text-emerald-700">${q.achieved}</td>
+            <td class="p-2.5 text-center font-bold text-amber-700">${q.partial}</td>
+            <td class="p-2.5 text-center font-bold text-rose-700">${q.wrong}</td>
+            <td class="p-2.5 text-center text-slate-500">${q.sr}</td>
+            <td class="p-2.5 text-center"><span class="px-2 py-0.5 rounded font-extrabold ${pctColor}">${pct}%</span></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    // =========================================================================
+    // 8. RENDERIZADO RESULTADO 3 (TABLA DINÁMICA CON SEGMENTADORES)
+    // =========================================================================
+    function renderResultado3() {
+      const students = getCurrentStudents();
+      const matrix = getCurrentMatrix();
+
+      // 1. Segmentador Estudiantes
+      const sStu = document.getElementById("slicerStudent");
+      sStu.innerHTML = students.map((st, idx) => {
+        const cls = slicers.student === idx ? "active" : (slicers.student !== null ? "inactive" : "bg-blue-50 text-blue-950 border-blue-200 hover:bg-blue-100");
+        return `<button onclick="toggleSlicer('student', ${idx})" title="${escapeHtml(st.name)}" class="slicer-btn ${cls} px-2 py-1 rounded border text-[11px] truncate">${idx + 1}. ${escapeHtml(st.name.split(" ")[0])}</button>`;
+      }).join("");
+
+      // 2. Segmentador Competencias
+      const sComp = document.getElementById("slicerCompetencia");
+      sComp.innerHTML = COMPETENCIAS_LIST.map(c => {
+        const cls = slicers.competencia === c ? "active" : (slicers.competencia !== null ? "inactive" : "bg-blue-50 text-blue-950 border-blue-200 hover:bg-blue-100");
+        return `<button onclick="toggleSlicer('competencia', '${c}')" class="slicer-btn ${cls} px-2.5 py-1 rounded border text-[11px] text-left truncate">${c}</button>`;
+      }).join("");
+
+      // 3. Segmentador Capacidades
+      const allCaps = [...new Set(matrix.filter(q => !slicers.competencia || q.comp === slicers.competencia).map(q => q.cap))];
+      const sCap = document.getElementById("slicerCapacidad");
+      sCap.innerHTML = allCaps.map(cap => {
+        const cls = slicers.capacidad === cap ? "active" : (slicers.capacidad !== null ? "inactive" : "bg-blue-50 text-blue-950 border-blue-200 hover:bg-blue-100");
+        return `<button onclick="toggleSlicer('capacidad', '${cap}')" class="slicer-btn ${cls} px-2.5 py-1 rounded border text-[11px] text-left truncate">${cap}</button>`;
+      }).join("");
+
+      // 4. Segmentador Valoración
+      const valOptions = [
+        { id: "LOGRADA", label: "ADECUADA / CORRECTA" },
+        { id: "PARCIAL", label: "PARCIAL (Abiertas)" },
+        { id: "INADECUADA", label: "INADECUADA / INCORRECTA" },
+        { id: "SIN_RESPUESTA", label: "SIN RESPUESTA" }
+      ];
+      document.getElementById("slicerValoracion").innerHTML = valOptions.map(v => {
+        const cls = slicers.valoracion === v.id ? "active" : (slicers.valoracion !== null ? "inactive" : "bg-blue-50 text-blue-950 border-blue-200 hover:bg-blue-100");
+        return `<button onclick="toggleSlicer('valoracion', '${v.id}')" class="slicer-btn ${cls} px-2.5 py-1 rounded border text-[11px] text-left">${v.label}</button>`;
+      }).join("");
+
+      // 5. Segmentador Preguntas
+      document.getElementById("slicerPregunta").innerHTML = matrix.map(q => {
+        const cls = slicers.pregunta === q.num ? "active" : (slicers.pregunta !== null ? "inactive" : "bg-blue-50 text-blue-950 border-blue-200 hover:bg-blue-100");
+        return `<button onclick="toggleSlicer('pregunta', ${q.num})" class="slicer-btn ${cls} py-1 rounded border text-[11px] text-center">P${q.num}</button>`;
+      }).join("");
+
+      // Filtrar registros
+      const filteredRows = [];
+      students.forEach((st, idx) => {
+        if (slicers.student !== null && slicers.student !== idx) return;
+
+        matrix.forEach(q => {
+          if (slicers.competencia && q.comp !== slicers.competencia) return;
+          if (slicers.capacidad && q.cap !== slicers.capacidad) return;
+          if (slicers.pregunta !== null && q.num !== slicers.pregunta) return;
+
+          const raw = st.answers[q.num] || "";
+          const ev = evaluateAnswer(q, raw);
+
+          let groupCat = "SIN_RESPUESTA";
+          if (ev.isAchieved) groupCat = "LOGRADA";
+          else if (ev.isPartial) groupCat = "PARCIAL";
+          else if (ev.isWrong) groupCat = "INADECUADA";
+
+          if (slicers.valoracion && groupCat !== slicers.valoracion) return;
+
+          filteredRows.push({
+            order: idx + 1,
+            studentName: st.name,
+            q,
+            raw: raw || "-",
+            ev
+          });
+        });
+      });
+
+      document.getElementById("pivotCountLabel").textContent = `Mostrando ${Math.min(filteredRows.length, 500)} de ${filteredRows.length} registros filtrados`;
+
+      const tbody = document.getElementById("pivotTableBody");
+      if (filteredRows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" class="p-6 text-center text-slate-500">No hay registros que coincidan con los filtros seleccionados.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filteredRows.slice(0, 500).map(r => {
+        const badgeCls = getCellColorClasses(r.ev.status);
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="p-2 text-center font-bold text-slate-600">${r.order}</td>
+            <td class="p-2 font-semibold text-slate-900">${escapeHtml(r.studentName)}</td>
+            <td class="p-2 text-center font-extrabold text-blue-900">P${r.q.num}</td>
+            <td class="p-2 text-slate-700">${r.q.situation}</td>
+            <td class="p-2 text-slate-600">${r.q.compShort}</td>
+            <td class="p-2 text-slate-600">${r.q.cap}</td>
+            <td class="p-2 text-slate-500">${r.q.perf}</td>
+            <td class="p-2 text-center font-bold">${r.q.key}</td>
+            <td class="p-2 text-center font-bold">${r.raw}</td>
+            <td class="p-2 text-center"><span class="px-2 py-0.5 rounded border text-[10px] font-extrabold ${badgeCls}">${r.ev.label}</span></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function toggleSlicer(key, value) {
+      slicers[key] = (slicers[key] === value) ? null : value;
+      if (key === "competencia") slicers.capacidad = null;
+      renderResultado3();
+    }
+
+    function clearSingleSlicer(key) {
+      slicers[key] = null;
+      renderResultado3();
+    }
+
+    function resetSlicers() {
+      slicers = { student: null, competencia: null, capacidad: null, valoracion: null, pregunta: null };
+      renderResultado3();
+    }
+
+    // =========================================================================
+    // 9. RENDERIZADO REPORTE SIMON (ETAPA 3 - REFUERZO ESCOLAR)
+    // =========================================================================
+    function renderSimonReport(students, totalPrevio) {
+      const totalEst = students.length;
+      document.getElementById("simonHorizontalBody").innerHTML = `
+        <tr class="text-slate-900">
+          <td class="p-3.5 border-r border-slate-200">MATEMÁTICA</td>
+          <td class="p-3.5 border-r border-slate-200">${appState.currentGrade}</td>
+          <td class="p-3.5 border-r border-slate-200">${appState.currentSection}</td>
+          <td class="p-3.5 border-r border-slate-200 text-lg text-blue-900">${totalEst}</td>
+          <td class="p-3.5 text-lg bg-amber-50 text-amber-900">${totalPrevio}</td>
+        </tr>
+      `;
+
+      // Consolidado todas las secciones del grado actual
+      let sumEval = 0, sumLogrado = 0, sumPrevio = 0;
+      const allSecRows = appState.meta.sections.map(sec => {
+        const list = appState.data[getAulaKey(appState.currentGrade, sec)] || [];
+        let pCount = 0;
+        list.forEach(st => { if (getStudentSummary(st).isPrevio) pCount++; });
+        const lCount = list.length - pCount;
+        sumEval += list.length;
+        sumLogrado += lCount;
+        sumPrevio += pCount;
+        const pctP = list.length > 0 ? Math.round((pCount / list.length) * 100) : 0;
+
+        return `
+          <tr class="${sec === appState.currentSection ? "bg-blue-50/70 font-bold" : ""}">
+            <td class="p-2.5">${appState.currentGrade}</td>
+            <td class="p-2.5 font-bold">Sección "${sec}"</td>
+            <td class="p-2.5">${list.length}</td>
+            <td class="p-2.5 text-emerald-700 font-semibold">${lCount}</td>
+            <td class="p-2.5 text-amber-800 font-bold">${pCount}</td>
+            <td class="p-2.5">${pctP}%</td>
+          </tr>
+        `;
+      }).join("");
+
+      const totalPctP = sumEval > 0 ? Math.round((sumPrevio / sumEval) * 100) : 0;
+      document.getElementById("simonAllSectionsBody").innerHTML = allSecRows + `
+        <tr class="bg-slate-900 text-white font-extrabold">
+          <td class="p-2.5" colspan="2">TOTAL INSTITUCIÓN EDUCATIVA (${appState.currentGrade} SECUNDARIA)</td>
+          <td class="p-2.5">${sumEval}</td>
+          <td class="p-2.5 text-emerald-300">${sumLogrado}</td>
+          <td class="p-2.5 text-amber-300">${sumPrevio}</td>
+          <td class="p-2.5">${totalPctP}%</td>
+        </tr>
+      `;
+
+      // Listado de estudiantes priorizados para Refuerzo Escolar
+      const refuerzoBody = document.getElementById("simonRefuerzoListBody");
+      const priorizados = students
+        .map((st, idx) => ({ st, idx, sum: getStudentSummary(st) }))
+        .filter(item => item.sum.isPrevio);
+
+      if (priorizados.length === 0) {
+        refuerzoBody.innerHTML = `<tr><td colspan="7" class="p-5 text-center text-slate-500">No hay estudiantes ubicados en "Previo al grado" en esta sección (o aún no se han ingresado datos).</td></tr>`;
+      } else {
+        refuerzoBody.innerHTML = priorizados.map(({ st, idx, sum }) => {
+          const criticas = COMPETENCIAS_LIST.filter(c => {
+            const cs = sum.compStats[c];
+            return ((cs.achieved + cs.partial * 0.5) / cs.total) < 0.5;
+          }).map(c => c.replace("Resuelve problemas de ", ""));
+
+          return `
+            <tr class="hover:bg-amber-50/40">
+              <td class="p-2.5 text-center font-bold">${idx + 1}</td>
+              <td class="p-2.5 font-bold text-slate-900">${escapeHtml(st.name)}</td>
+              <td class="p-2.5 text-center font-bold text-emerald-700">${sum.achieved}</td>
+              <td class="p-2.5 text-center font-bold text-amber-700">${sum.partial}</td>
+              <td class="p-2.5 text-center font-bold text-rose-700">${sum.wrong}</td>
+              <td class="p-2.5 text-center font-extrabold text-amber-900">${sum.pct}%</td>
+              <td class="p-2.5 text-rose-800 font-semibold">${criticas.length > 0 ? criticas.join(" · ") : "Refuerzo general"}</td>
+            </tr>
+          `;
+        }).join("");
+      }
+    }
+
+    // =========================================================================
+    // 10. FORMULARIO INDIVIDUAL (ESTILO VBA EXCEL) Y GUÍA DE RÚBRICAS
+    // =========================================================================
+    function openSingleStudentForm() {
+      const students = getCurrentStudents();
+      if (students.length === 0) {
+        showToast("Primero agrega o carga estudiantes en esta sección.", "error");
+        return;
+      }
+      currentModalStudentIdx = 0;
+      const sel = document.getElementById("modalStudentSelect");
+      sel.innerHTML = students.map((st, idx) => `<option value="${idx}">${idx + 1}. ${escapeHtml(st.name)}</option>`).join("");
+      document.getElementById("modalAulaDisplay").value = `${appState.currentGrade} Secundaria — Sección "${appState.currentSection}"`;
+      populateSingleFormFields();
+      openModal("singleFormModal");
+    }
+
+    function navigateModalStudent(delta) {
+      const students = getCurrentStudents();
+      const sel = document.getElementById("modalStudentSelect");
+      let next = parseInt(sel.value, 10) + delta;
+      if (next < 0) next = students.length - 1;
+      if (next >= students.length) next = 0;
+      sel.value = next;
+      populateSingleFormFields();
+    }
+
+    function populateSingleFormFields() {
+      const students = getCurrentStudents();
+      const matrix = getCurrentMatrix();
+      const idx = parseInt(document.getElementById("modalStudentSelect").value, 10);
+      currentModalStudentIdx = idx;
+      const st = students[idx];
+      const grid = document.getElementById("modalQuestionsGrid");
+
+      grid.innerHTML = matrix.map(q => {
+        const val = st.answers[q.num] || "";
+        const ev = evaluateAnswer(q, val);
+        const cls = getCellColorClasses(ev.status);
+
+        let optionsHtml = "";
+        if (q.type === "CERRADA") {
+          optionsHtml = `
+            <option value="" ${val === "" ? "selected" : ""}>Sin respuesta</option>
+            <option value="A" ${val === "A" ? "selected" : ""}>A ${q.key === "A" ? "(Clave)" : ""}</option>
+            <option value="B" ${val === "B" ? "selected" : ""}>B ${q.key === "B" ? "(Clave)" : ""}</option>
+            <option value="C" ${val === "C" ? "selected" : ""}>C ${q.key === "C" ? "(Clave)" : ""}</option>
+            <option value="D" ${val === "D" ? "selected" : ""}>D ${q.key === "D" ? "(Clave)" : ""}</option>
+          `;
+        } else {
+          optionsHtml = `
+            <option value="" ${val === "" ? "selected" : ""}>Sin respuesta</option>
+            <option value="ADECUADA" ${val === "ADECUADA" ? "selected" : ""}>ADECUADA</option>
+            <option value="PARCIAL" ${val === "PARCIAL" ? "selected" : ""}>PARCIAL</option>
+            <option value="INADECUADA" ${val === "INADECUADA" ? "selected" : ""}>INADECUADA</option>
+          `;
+        }
+
+        return `
+          <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-between gap-2">
+            <div>
+              <span class="font-extrabold text-xs text-slate-900">Pregunta ${q.num}</span>
+              <span class="block text-[10px] ${q.type === "CERRADA" ? "text-blue-600" : "text-purple-600"} font-semibold">${q.type === "CERRADA" ? "Clave: " + q.key : "Abierta"}</span>
+            </div>
+            <select onchange="handleModalSingleAnswer(${idx}, ${q.num}, this.value)"
+              class="px-2 py-1 rounded-lg border text-xs font-bold ${cls}">
+              ${optionsHtml}
+            </select>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function handleModalSingleAnswer(studentIdx, qNum, val) {
+      updateCellAnswer(studentIdx, qNum, val);
+      populateSingleFormFields();
+    }
+
+    function openRubricModal() {
+      const matrix = getCurrentMatrix();
+      updateGradeDynamicLabels();
+      const tbody = document.getElementById("rubricModalBody");
+      tbody.innerHTML = matrix.map(q => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-2 text-center font-extrabold text-slate-900">P${q.num}</td>
+          <td class="p-2 font-semibold text-slate-700">${q.situation}</td>
+          <td class="p-2">
+            <div class="font-bold text-blue-950">${q.compShort}</div>
+            <div class="text-slate-600">${q.cap}</div>
+          </td>
+          <td class="p-2 text-slate-600">${q.perf}</td>
+          <td class="p-2 text-center">
+            <span class="px-2 py-0.5 rounded font-bold text-[10px] ${q.type === "CERRADA" ? "bg-blue-100 text-blue-800" : "bg-purple-100 text-purple-800"}">${q.type}</span>
+          </td>
+          <td class="p-2 text-slate-800 bg-amber-50/40 font-medium">${q.rubric}</td>
+        </tr>
+      `).join("");
+      openModal("rubricModal");
+    }
+
+    // =========================================================================
+    // 11. IMPORTACIÓN / EXPORTACIÓN EXCEL
+    // =========================================================================
+    function openImportModal() {
+      document.getElementById("importModalAulaLabel").textContent = `${appState.currentGrade} Secundaria — Sección "${appState.currentSection}"`;
+      document.getElementById("pasteNamesTextarea").value = "";
+      document.getElementById("excelFileInput").value = "";
+      openModal("importModal");
+    }
+
+    function importFromTextarea(replace) {
+      const raw = document.getElementById("pasteNamesTextarea").value;
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
+      if (lines.length === 0) {
+        showToast("Escribe o pega al menos un nombre de estudiante.", "error");
+        return;
+      }
+
+      const newStudents = lines.map((name, i) => ({
+        id: Date.now() + i,
+        name: name.replace(/^\d+[\.\-\)\s]+/, "").trim(),
+        answers: {}
+      }));
+
+      if (replace) {
+        appState.data[getAulaKey()] = newStudents;
+      } else {
+        appState.data[getAulaKey()] = [...getCurrentStudents(), ...newStudents];
+      }
+
+      saveState();
+      renderMatrixTable();
+      recalculateAll();
+      closeModal("importModal");
+      showToast(`${newStudents.length} estudiantes cargados en ${appState.currentGrade} "${appState.currentSection}".`, "success");
+    }
+
+    function handleExcelUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const matrix = getCurrentMatrix();
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: "array" });
+          const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
+
+          const imported = [];
+          rows.forEach((row, rIdx) => {
+            if (!row || row.length === 0) return;
+            const firstCells = row.slice(0, 3).join(" ").toUpperCase();
+            if (firstCells.includes("APELLIDOS") || firstCells.includes("ESTUDIANTE") || firstCells.includes("NOMBRE")) return;
+
+            let studentName = "";
+            let startQCol = 1;
+            if (typeof row[0] === "number" && typeof row[1] === "string") {
+              studentName = row[1].trim();
+              startQCol = 2;
+            } else if (typeof row[0] === "string" && row[0].trim().length > 1) {
+              studentName = row[0].trim();
+              startQCol = 1;
+            }
+
+            if (!studentName) return;
+
+            const answers = {};
+            matrix.forEach((q, qIdx) => {
+              const cellVal = row[startQCol + qIdx];
+              if (cellVal !== undefined && cellVal !== null) {
+                const v = cellVal.toString().trim().toUpperCase();
+                if (q.type === "CERRADA" && ["A", "B", "C", "D"].includes(v)) {
+                  answers[q.num] = v;
+                } else if (q.type === "ABIERTA" && ["ADECUADA", "PARCIAL", "INADECUADA"].includes(v)) {
+                  answers[q.num] = v;
+                }
+              }
+            });
+
+            imported.push({ id: Date.now() + rIdx, name: studentName, answers });
+          });
+
+          if (imported.length === 0) {
+            showToast("No se encontraron nombres válidos en el archivo Excel.", "error");
+            return;
+          }
+
+          appState.data[getAulaKey()] = imported;
+          saveState();
+          renderMatrixTable();
+          recalculateAll();
+          closeModal("importModal");
+          showToast(`Se importaron ${imported.length} estudiantes desde Excel.`, "success");
+        } catch (err) {
+          console.error(err);
+          showToast("Error al leer el archivo Excel. Verifica el formato.", "error");
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function exportFullExcel() {
+      const students = getCurrentStudents();
+      const matrix = getCurrentMatrix();
+      if (students.length === 0) {
+        showToast("No hay datos en la sección actual para exportar.", "error");
+        return;
+      }
+
+      const wb = XLSX.utils.book_new();
+
+      // Hoja 1: Registro de Respuestas (Matriz)
+      const header1 = ["N°", "Apellidos y Nombres", ...matrix.map(q => `P${q.num}`), "Logradas", "Parcial", "Inadec./Inc.", "SR", "% Logro", "Situación"];
+      const rows1 = students.map((st, idx) => {
+        const sum = getStudentSummary(st);
+        return [
+          idx + 1,
+          st.name,
+          ...matrix.map(q => st.answers[q.num] || "SR"),
+          sum.achieved,
+          sum.partial,
+          sum.wrong,
+          sum.sr,
+          `${sum.pct}%`,
+          sum.isPrevio ? "PREVIO AL GRADO" : "LOGRADO"
+        ];
+      });
+      const ws1 = XLSX.utils.aoa_to_sheet([header1, ...rows1]);
+      XLSX.utils.book_append_sheet(wb, ws1, "Registro_Respuestas");
+
+      // Hoja 2: Matriz y Desempeños
+      const header2 = ["Pregunta", "Situación", "Competencia", "Capacidad", "Desempeño", "Tipo", "Clave", "Rúbrica"];
+      const rows2 = matrix.map(q => [`P${q.num}`, q.situation, q.comp, q.cap, q.perf, q.type, q.key || "", q.rubric]);
+      const ws2 = XLSX.utils.aoa_to_sheet([header2, ...rows2]);
+      XLSX.utils.book_append_sheet(wb, ws2, "Matriz_Claves");
+
+      XLSX.writeFile(wb, `Matematica_${gradoNum()}_Seccion_${appState.currentSection}.xlsx`);
+      showToast("Excel exportado correctamente.", "success");
+    }
+
+    // =========================================================================
+    // 12. UTILIDADES DE INTERFAZ
+    // =========================================================================
+    function escapeHtml(v) {
+      return String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function showToast(msg, type = "info") {
+      const cont = document.getElementById("toastContainer");
+      const colors = { success: "bg-emerald-600", error: "bg-rose-600", info: "bg-slate-800" };
+      const t = document.createElement("div");
+      t.className = `pointer-events-auto text-white text-xs font-semibold px-4 py-2 rounded-lg shadow-lg ${colors[type] || colors.info}`;
+      t.textContent = msg;
+      cont.appendChild(t);
+      setTimeout(() => t.remove(), 3500);
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove("hidden");
+      el.classList.add("flex");
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add("hidden");
+      el.classList.remove("flex");
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll(".tab-view").forEach(v => v.classList.add("hidden"));
+      document.getElementById("view-" + name).classList.remove("hidden");
+      document.querySelectorAll(".tab-btn").forEach(b => {
+        const on = b.id === "tab-btn-" + name;
+        b.classList.toggle("bg-blue-600", on);
+        b.classList.toggle("text-white", on);
+        b.classList.toggle("shadow", on);
+        b.classList.toggle("font-bold", on);
+        b.classList.toggle("font-semibold", !on);
+        b.classList.toggle("text-slate-300", !on);
+        b.classList.toggle("hover:bg-slate-800", !on);
+      });
+      recalculateAll();
+    }
+
+    // =========================================================================
+    // 13. FIREBASE (misma base de datos que Comunicación)
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyDY87qddFcgGYinciOrhF43RuOMOlw2PAY",
+      authDomain: "pruebadesalida-e239f.firebaseapp.com",
+      databaseURL: "https://pruebadesalida-e239f-default-rtdb.firebaseio.com",
+      projectId: "pruebadesalida-e239f",
+      storageBucket: "pruebadesalida-e239f.firebasestorage.app",
+      messagingSenderId: "225974515712",
+      appId: "1:225974515712:web:141d5c8f73eaffdf7300e5"
+    };
+
+    let db = null;
+    let listenerRuta = null;
+    let primeraCarga = true;
+
+    function gradoNum() { return appState.currentGrade.replace("°", ""); }
+    // Lista del colegio (la carga el administrador en Comunicación): evaluaciones/eval_<grado>_<sección>/alumnos
+    function rutaRoster() { return `evaluaciones/eval_${gradoNum()}_${appState.currentSection}/alumnos`; }
+    // Respuestas de Matemática: matematica/<grado>_<sección>/<id> = { n, nombre, R:{pregunta: valor} }
+    function rutaMatematica() { return `matematica/${gradoNum()}_${appState.currentSection}`; }
+
+    function setEstado(texto) {
+      const el = document.getElementById("fbStatus");
+      if (el) el.textContent = texto;
+    }
+
+    function aFirebase(lista) {
+      const obj = {};
+      lista.forEach((st, i) => {
+        obj[String(st.id)] = { n: i + 1, nombre: st.name || "", R: st.answers || {} };
+      });
+      return obj;
+    }
+
+    function desdeFirebase(obj) {
+      return Object.entries(obj || {})
+        .filter(([, v]) => v && typeof v === "object")
+        .sort((a, b) => (a[1].n || 0) - (b[1].n || 0))
+        .map(([id, v]) => ({ id, name: v.nombre || "", answers: v.R || {} }));
+    }
+
+    function pushSeccion() {
+      if (!db) return;
+      db.ref(rutaMatematica()).set(aFirebase(getCurrentStudents()))
+        .catch(e => showToast("No se guardó en la nube: " + e.message, "error"));
+    }
+
+    function escucharSeccion() {
+      if (!db) return;
+      if (listenerRuta) db.ref(listenerRuta).off();
+      listenerRuta = rutaMatematica();
+      const ruta = listenerRuta;
+      primeraCarga = true;
+      db.ref(ruta).on("value", snap => {
+        if (ruta !== rutaMatematica()) return; // cambió de sección mientras llegaba el dato
+        const remoto = snap.val();
+        const key = getAulaKey();
+        const local = appState.data[key] || [];
+        const eraPrimera = primeraCarga;
+        primeraCarga = false;
+        if (remoto === null) {
+          // Primera vez que se sube esta sección: se conserva lo que ya estaba en este equipo.
+          if (eraPrimera && local.length) pushSeccion();
+          else { appState.data[key] = []; guardarLocal(); renderMatrixTable(); recalculateAll(); }
+          return;
+        }
+        const nuevo = desdeFirebase(remoto);
+        if (JSON.stringify(aFirebase(nuevo)) === JSON.stringify(aFirebase(local))) return;
+        appState.data[key] = nuevo;
+        guardarLocal();
+        renderMatrixTable();
+        recalculateAll();
+      }, err => showToast("Error al leer la nube: " + err.message, "error"));
+    }
+
+    function iniciarFirebase() {
+      try {
+        if (typeof firebase === "undefined") { setEstado("⚠️ Sin Firebase (modo local)"); return; }
+        firebase.initializeApp(firebaseConfig);
+        db = firebase.database();
+        db.ref(".info/connected").on("value", snap => {
+          setEstado(snap.val() === true ? "🟢 En vivo (compartido)" : "🔴 Sin conexión (se guarda en este equipo)");
+        });
+      } catch (e) {
+        setEstado("⚠️ Sin Firebase (modo local)");
+        console.error(e);
+      }
+    }
+
+    async function generarTabla() {
+      if (!db) { showToast("Sin conexión a Firebase: no se puede cargar la lista del colegio.", "error"); return; }
+      try {
+        const snap = await db.ref(rutaRoster()).once("value");
+        const roster = Object.entries(snap.val() || {})
+          .filter(([, a]) => a && a.nombre)
+          .sort((a, b) => (a[1].n || 0) - (b[1].n || 0));
+        if (roster.length === 0) {
+          showToast(`La lista del colegio no tiene estudiantes en ${appState.currentGrade} "${appState.currentSection}".`, "error");
+          return;
+        }
+        const actuales = getCurrentStudents();
+        const porId = new Map(actuales.map(st => [String(st.id), st]));
+        const idsRoster = new Set(roster.map(([id]) => id));
+        const nuevos = roster.map(([id, a]) => ({ id, name: a.nombre, answers: (porId.get(id) || {}).answers || {} }));
+        const extras = actuales.filter(st => !idsRoster.has(String(st.id)));
+        appState.data[getAulaKey()] = [...nuevos, ...extras];
+        saveState();
+        renderMatrixTable();
+        recalculateAll();
+        showToast(`${nuevos.length} estudiantes cargados desde la lista del colegio${extras.length ? ` (${extras.length} adicionales conservados)` : ""}.`, "success");
+      } catch (e) {
+        showToast("No se pudo leer la lista del colegio: " + e.message, "error");
+      }
+    }
+
+    // =========================================================================
+    // 15. IMPORTAR LISTA COMPLETA (mismo formato que Comunicación)
+    // Excel con columnas NOMBRES, GRADO y SECCIÓN. Escribe en la lista del colegio:
+    // evaluaciones/eval_<grado>_<sección>/alumnos (la misma que usa Comunicación).
+    // =========================================================================
+    const GRADO_TXT = { "PRIMERO":"1","PRIMER":"1","1":"1","1RO":"1","1ERO":"1", "SEGUNDO":"2","2":"2","2DO":"2", "TERCERO":"3","TERCER":"3","3":"3","3RO":"3","3ERO":"3", "CUARTO":"4","4":"4","4TO":"4", "QUINTO":"5","5":"5","5TO":"5" };
+    const normGrado = v => GRADO_TXT[String(v ?? "").toUpperCase().replace(/[°º.\s]/g, "").replace(/GRADO/, "")] || null;
+    const normNombre = v => String(v ?? "").replace(/\s+/g, " ").trim().toUpperCase();
+
+    function importarListaCompleta(event) {
+      const file = event.target.files[0];
+      event.target.value = "";
+      if (!file) return;
+      if (!db) { showToast("Sin conexión a Firebase: no se puede guardar la lista del colegio.", "error"); return; }
+      const reader = new FileReader();
+      reader.onload = async e => {
+        try {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "" });
+          const cab = rows[0].map(h => String(h).toUpperCase());
+          const cN = cab.findIndex(h => /NOMBRE|APELLIDO|ESTUDIANTE/.test(h));
+          const cG = cab.findIndex(h => /GRADO/.test(h));
+          const cS = cab.findIndex(h => /SECCI/.test(h));
+          if (cN < 0 || cG < 0 || cS < 0) { showToast("El Excel debe tener columnas NOMBRES, GRADO y SECCIÓN.", "error"); return; }
+          const grupos = {}, errores = [];
+          rows.slice(1).forEach((r, i) => {
+            const nombre = normNombre(r[cN]), g = normGrado(r[cG]), sec = String(r[cS] ?? "").trim().toUpperCase();
+            if (!nombre && !r[cG] && !sec) return;
+            if (!nombre || !g || !sec) { errores.push(i + 2); return; }
+            (grupos[`${g}|${sec}`] = grupos[`${g}|${sec}`] || []).push(nombre);
+          });
+          const claves = Object.keys(grupos).sort();
+          const total = claves.reduce((t, k) => t + grupos[k].length, 0);
+          if (!total) { showToast("No se encontraron estudiantes en el archivo.", "error"); return; }
+          if (!confirm(`Se importarán ${total} estudiantes en ${claves.length} secciones.\nLos que ya estén registrados no se duplicarán.${errores.length ? `\n\nSe omitirán ${errores.length} fila(s) incompletas.` : ""}\n\n¿Continuar?`)) return;
+
+          let nuevos = 0, repetidos = 0;
+          for (const k of claves) {
+            const [g, sec] = k.split("|");
+            const ruta = `evaluaciones/eval_${g}_${sec}/alumnos`;
+            const existentes = (await db.ref(ruta).once("value")).val() || {};
+            const ya = new Set(Object.values(existentes).map(a => normNombre(a && a.nombre)));
+            let n = Object.values(existentes).reduce((m, a) => Math.max(m, (a && a.n) || 0), 0);
+            const lote = {};
+            grupos[k].forEach(nombre => {
+              if (ya.has(nombre)) { repetidos++; return; }
+              ya.add(nombre);
+              lote[db.ref(ruta).push().key] = { n: ++n, nombre };
+              nuevos++;
+            });
+            if (Object.keys(lote).length) await db.ref(ruta).update(lote);
+          }
+          showToast(`${nuevos} estudiantes agregados en ${claves.length} secciones${repetidos ? ` · ${repetidos} ya existían` : ""}.`, "success");
+        } catch (err) {
+          showToast("No se pudo importar: " + err.message, "error");
+          console.error(err);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // =========================================================================
+    // 14. INICIO
+    // =========================================================================
+    loadState();
+    appState.meta.sections = ["A", "B", "C", "D", "E"];
+    Object.values(appState.data).forEach(lista => lista.forEach((st, i) => {
+      if (st.id === undefined || st.id === null) st.id = "l" + Date.now().toString(36) + i;
+    }));
+    rebuildSectionDropdown();
+    iniciarFirebase();
+    escucharSeccion();
+    updateGradeDynamicLabels();
+    renderMatrixTable();
+    recalculateAll();
+    switchTab("registro");
+  </script>
+</body>
+</html>
