@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sistema de Registro y Análisis - Evaluación Diagnóstica de Matemática (1.° a 5.° Secundaria - MINEDU)</title>
+  <title>Sistema de Registro y Análisis - Evaluación Diagnóstica de Matemática (1.° a 5.° Secundaria)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Chart.js para gráficos estadísticos -->
@@ -113,8 +113,8 @@
         </div>
         <div>
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-red-600 text-white">MINEDU · Refuerzo Escolar</span>
-            <span class="text-xs text-blue-200 font-medium">RVM N.° 094-2025-MINEDU · Etapa de Cierre</span>
+            <span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-red-600 text-white">Refuerzo Escolar</span>
+            <span class="text-xs text-blue-200 font-medium">Etapa de Cierre</span>
           </div>
           <h1 id="headerTitleGrade" class="text-lg sm:text-xl font-extrabold tracking-tight text-white mt-0.5">
             Evaluación Diagnóstica de Matemática — 1.<sup>er</sup> Grado de Secundaria
@@ -124,10 +124,6 @@
 
       <!-- Acciones Rápidas Globales -->
       <div class="flex flex-wrap items-center gap-2">
-        <button id="btnOpenRubric" onclick="openRubricModal()" class="px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm flex items-center gap-1.5 shadow transition">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-          Matriz, Claves y Rúbricas (32 ítems)
-        </button>
         <button onclick="exportFullExcel()" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm flex items-center gap-1.5 shadow transition">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
           Exportar Excel (.xlsx)
@@ -165,10 +161,6 @@
           <button onclick="generarTabla()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition">Generar tabla (lista del colegio)</button>
           <button onclick="document.getElementById('inputListaTodo').click()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition">Importar lista completa (Excel)</button>
           <input type="file" id="inputListaTodo" accept=".xlsx,.xls,.csv" class="hidden" onchange="importarListaCompleta(event)" />
-          <button onclick="openImportModal()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs flex items-center gap-1.5 transition">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-            Cargar Estudiantes / Excel
-          </button>
         </div>
       </div>
     </div>
@@ -177,7 +169,7 @@
     <nav class="bg-slate-950/70 border-t border-slate-800">
       <div class="max-w-[1600px] mx-auto px-4 flex overflow-x-auto gap-1 py-1.5">
         <button id="tab-btn-registro" onclick="switchTab('registro')" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap bg-blue-600 text-white shadow">
-          1. Registro de Respuestas (Hoja 2)
+          1. Registro de Respuestas
         </button>
         <button id="tab-btn-resultado1" onclick="switchTab('resultado1')" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap text-slate-300 hover:bg-slate-800">
           2. Resultado 1: Por Competencia
@@ -189,7 +181,7 @@
           4. Resultado 3: Tabla Dinámica (Filtros)
         </button>
         <button id="tab-btn-simon" onclick="switchTab('simon')" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap text-slate-300 hover:bg-slate-800">
-          5. Reporte SIMON (Etapa 3)
+          5. Reporte de Refuerzo
         </button>
       </div>
     </nav>
@@ -229,7 +221,7 @@
         <p class="text-[11px] text-slate-500 mt-0.5">Cerradas + Abiertas en blanco</p>
       </div>
       <div class="bg-white rounded-xl p-3.5 border border-indigo-200 shadow-sm">
-        <p class="text-[11px] font-bold text-indigo-700 uppercase">Previo al Grado (SIMON)</p>
+        <p class="text-[11px] font-bold text-indigo-700 uppercase">Previo al Grado</p>
         <p id="kpiPrevioGrado" class="text-lg font-extrabold text-indigo-700 mt-0.5">0 <span class="text-xs font-semibold">est.</span></p>
         <p class="text-[11px] text-slate-500 mt-0.5">Prioridad Refuerzo Escolar</p>
       </div>
@@ -254,12 +246,6 @@
           <button onclick="openSingleStudentForm()" class="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm transition">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
             Formulario Individual (Estilo Excel)
-          </button>
-          <button onclick="addEmptyStudentRow()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs flex items-center gap-1.5 transition">
-            + Agregar Fila
-          </button>
-          <button onclick="askClearSection()" class="px-3 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-xs transition">
-            Limpiar Sección
           </button>
         </div>
       </div>
@@ -295,7 +281,7 @@
       <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
         <h2 class="text-base font-extrabold text-slate-900">Resultado 1: Desempeño Global por Competencia Matemática</h2>
         <p class="text-xs text-slate-600 mt-0.5">
-          Consolidado porcentual y numérico de las 4 competencias del CNEB diferenciando preguntas cerradas y preguntas abiertas (Orientaciones MINEDU).
+          Consolidado porcentual y numérico de las 4 competencias del CNEB diferenciando preguntas cerradas y preguntas abiertas .
         </p>
       </div>
 
@@ -397,7 +383,7 @@
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
           <h3 class="text-sm font-bold text-slate-800">Diagnóstico Detallado por Pregunta, Capacidad y Desempeño</h3>
-          <span id="subDesempenosRange" class="text-xs text-slate-500">Ordenado de P1 a P32 según Matriz Oficial MINEDU</span>
+          <span id="subDesempenosRange" class="text-xs text-slate-500">Ordenado de P1 a P32 según la matriz de la prueba</span>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-xs text-left border-collapse">
@@ -408,7 +394,6 @@
                 <th class="p-2.5">Competencia</th>
                 <th class="p-2.5">Capacidad</th>
                 <th class="p-2.5">Desempeño Evaluado</th>
-                <th class="p-2.5 text-center">Clave</th>
                 <th class="p-2.5 text-center bg-emerald-900/50">Logrado</th>
                 <th class="p-2.5 text-center bg-amber-900/50">Parcial</th>
                 <th class="p-2.5 text-center bg-rose-900/50">Inadec./Inc.</th>
@@ -501,8 +486,7 @@
                 <th class="p-2.5">Competencia</th>
                 <th class="p-2.5">Capacidad</th>
                 <th class="p-2.5">Desempeño</th>
-                <th class="p-2.5 text-center">Resp. Esperada</th>
-                <th class="p-2.5 text-center">Marcó</th>
+                                <th class="p-2.5 text-center">Marcó</th>
                 <th class="p-2.5 text-center">Valoración</th>
               </tr>
             </thead>
@@ -518,7 +502,7 @@
     <div id="view-simon" class="tab-view hidden space-y-5">
       <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 class="text-base font-extrabold text-slate-900">Reporte para Sistema SIMON — Instrumento 534 (Refuerzo Escolar)</h2>
+          <h2 class="text-base font-extrabold text-slate-900">Reporte de Previo al Grado (Refuerzo Escolar)</h2>
           <p class="text-xs text-slate-600 mt-0.5">
             Consolidado institucional requerido por el directivo para reportar estudiantes evaluados y estudiantes identificados <strong>Previo al grado</strong>.
           </p>
@@ -536,7 +520,7 @@
       <!-- Cuadro Oficial Horizontal SIMON -->
       <div class="bg-white rounded-xl border-2 border-blue-900 shadow-md overflow-hidden">
         <div class="bg-blue-900 text-white px-4 py-2.5 text-center font-extrabold text-xs sm:text-sm tracking-wide uppercase">
-          INFORMACIÓN PARA REPORTAR INST 534 SIMON — REFUERZO ESCOLAR (ÁREA: MATEMÁTICA)
+          RESUMEN PARA REFUERZO ESCOLAR (ÁREA: MATEMÁTICA)
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-xs sm:text-sm text-center border-collapse">
@@ -604,37 +588,6 @@
   </main>
 
   <!-- ======================================================================= -->
-  <!-- MODAL 1: IMPORTAR ESTUDIANTES (PEGAR TEXTO O EXCEL)                     -->
-  <!-- ======================================================================= -->
-  <div id="importModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden">
-      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
-        <h3 class="font-extrabold text-base">Cargar Lista de Estudiantes — <span id="importModalAulaLabel" class="text-emerald-400">1.° A</span></h3>
-        <button onclick="closeModal('importModal')" class="text-slate-400 hover:text-white text-xl font-bold">&times;</button>
-      </div>
-      <div class="p-5 space-y-4 text-xs sm:text-sm">
-        <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 text-blue-900 text-xs">
-          <strong>Opción A (Desde Excel):</strong> Selecciona tu archivo <code>.xlsx</code> o <code>.csv</code> (puede ser tu nómina del SIAGIE o una plantilla exportada por este sistema).
-          <div class="mt-2">
-            <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" onchange="handleExcelUpload(event)" class="block w-full text-xs text-slate-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-600 file:text-white hover:file:bg-blue-500 cursor-pointer"/>
-          </div>
-        </div>
-
-        <div>
-          <label class="block font-bold text-slate-800 text-xs mb-1">Opción B (Copiar y pegar lista de nombres, uno por línea):</label>
-          <textarea id="pasteNamesTextarea" rows="7" placeholder="Ejemplo:&#10;ALARCON MENDOZA, Diego Alonso&#10;BENITES QUISPE, Valeria Sofia&#10;CASTILLO ROJAS, Mateo Sebastian" class="w-full p-3 rounded-xl border border-slate-300 text-xs font-mono focus:border-blue-500 focus:outline-none"></textarea>
-        </div>
-
-        <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-200">
-          <button onclick="closeModal('importModal')" class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs">Cancelar</button>
-          <button onclick="importFromTextarea(false)" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs">Agregar a la lista actual</button>
-          <button onclick="importFromTextarea(true)" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs">Reemplazar lista de la sección</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ======================================================================= -->
   <!-- MODAL 2: FORMULARIO INDIVIDUAL DE REGISTRO (ESTILO VBA EXCEL MINEDU)    -->
   <!-- ======================================================================= -->
   <div id="singleFormModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
@@ -668,38 +621,6 @@
     </div>
   </div>
 
-  <!-- ======================================================================= -->
-  <!-- MODAL 3: MATRIZ OFICIAL, CLAVES Y RÚBRICAS DE CALIFICACIÓN (MINEDU)     -->
-  <!-- ======================================================================= -->
-  <div id="rubricModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-5xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
-      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
-        <div>
-          <h3 id="rubricModalTitle" class="font-extrabold text-base">Matriz Oficial, Claves y Criterios de Evaluación — Matemática 1.° Secundaria</h3>
-          <p class="text-[11px] text-slate-300">Extraído de Orientaciones para el registro y análisis de la prueba diagnóstica (MINEDU)</p>
-        </div>
-        <button onclick="closeModal('rubricModal')" class="text-slate-400 hover:text-white text-xl font-bold">&times;</button>
-      </div>
-      <div class="overflow-y-auto p-4">
-        <table class="w-full text-xs text-left border-collapse">
-          <thead class="bg-slate-800 text-white sticky top-0">
-            <tr>
-              <th class="p-2 text-center w-12">Ítem</th>
-              <th class="p-2">Situación</th>
-              <th class="p-2">Competencia y Capacidad</th>
-              <th class="p-2">Desempeño</th>
-              <th class="p-2 text-center w-24">Tipo</th>
-              <th class="p-2 w-64">Clave / Criterio de Calificación</th>
-            </tr>
-          </thead>
-          <tbody id="rubricModalBody" class="divide-y divide-slate-200"></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
-  <!-- ======================================================================= -->
-  <!-- MODAL 4: CONFIRMACIÓN PERSONALIZADA (SIN USAR window.confirm)           -->
   <!-- ======================================================================= -->
   <div id="confirmModal" class="fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-4">
@@ -920,7 +841,7 @@
     // =========================================================================
     // 2. ESTADO DE LA APLICACIÓN Y PERSISTENCIA EN LOCALSTORAGE
     // =========================================================================
-    const STORAGE_KEY = "minedu_mat_secundaria_diagnostica_v2";
+    const STORAGE_KEY = "matematica_1_5_v3";
 
     let appState = {
       meta: {
@@ -1014,7 +935,7 @@
       if (titleRes2) titleRes2.textContent = `Resultado 2: Análisis por Capacidades y Desempeños (${totalQ} Preguntas)`;
 
       const subDes = document.getElementById("subDesempenosRange");
-      if (subDes) subDes.textContent = `Ordenado de P1 a P${totalQ} según Matriz Oficial MINEDU`;
+      if (subDes) subDes.textContent = `Ordenado de P1 a P${totalQ} según la matriz de la prueba`;
 
       const slicerPregTitle = document.getElementById("slicerPreguntaTitle");
       if (slicerPregTitle) slicerPregTitle.textContent = `Pregunta (P1 – P${totalQ})`;
@@ -1180,7 +1101,7 @@
       matrix.forEach(q => {
         const isClosed = q.type === "CERRADA";
         const bgClass = isClosed ? "bg-blue-950 text-blue-100" : "bg-purple-950 text-purple-100";
-        const badgeText = isClosed ? `Clave: ${q.key}` : "Abierta";
+        const badgeText = isClosed ? "Cerrada" : "Abierta";
         headHtml += `
           <th class="${bgClass} p-1.5 text-center min-w-[66px] border-r border-slate-700/80" title="P${q.num} - ${q.situation} (${q.comp})">
             <div class="font-extrabold text-xs">P${q.num}</div>
@@ -1207,9 +1128,8 @@
             <td colspan="${matrix.length + 9}" class="p-10 text-center bg-white">
               <div class="max-w-md mx-auto space-y-3">
                 <p class="text-sm font-bold text-slate-700">No hay estudiantes registrados en ${appState.currentGrade} Secundaria — Sección "${appState.currentSection}"</p>
-                <p class="text-xs text-slate-500">Genera la tabla con la lista de estudiantes del colegio, o carga tu nómina desde Excel o pegando los nombres.</p>
+                <p class="text-xs text-slate-500">Genera la tabla con la lista de estudiantes de esta sección.</p>
                 <div class="flex justify-center gap-2 pt-1">
-                  <button onclick="openImportModal()" class="px-3.5 py-2 rounded-lg bg-blue-600 text-white font-bold text-xs hover:bg-blue-500">Cargar Estudiantes</button>
                   <button onclick="generarTabla()" class="px-3.5 py-2 rounded-lg bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-500">Generar tabla (lista del colegio)</button>
                 </div>
               </div>
@@ -1242,10 +1162,10 @@
                 <select onchange="updateCellAnswer(${idx}, ${q.num}, this.value)"
                   class="cell-select w-full py-1 px-1 rounded font-extrabold text-xs border ${cellStyle}">
                   <option value="" ${curVal === "" ? "selected" : ""}>-</option>
-                  <option value="A" ${curVal === "A" ? "selected" : ""}>A ${q.key === "A" ? "✓" : ""}</option>
-                  <option value="B" ${curVal === "B" ? "selected" : ""}>B ${q.key === "B" ? "✓" : ""}</option>
-                  <option value="C" ${curVal === "C" ? "selected" : ""}>C ${q.key === "C" ? "✓" : ""}</option>
-                  <option value="D" ${curVal === "D" ? "selected" : ""}>D ${q.key === "D" ? "✓" : ""}</option>
+                  <option value="A" ${curVal === "A" ? "selected" : ""}>A </option>
+                  <option value="B" ${curVal === "B" ? "selected" : ""}>B </option>
+                  <option value="C" ${curVal === "C" ? "selected" : ""}>C </option>
+                  <option value="D" ${curVal === "D" ? "selected" : ""}>D </option>
                 </select>
               </td>
             `;
@@ -1276,7 +1196,7 @@
           <td id="st-pct-${idx}" class="p-2 text-center font-extrabold text-indigo-800 bg-indigo-50/50">${sum.pct}%</td>
           <td id="st-sit-${idx}" class="p-2 text-center">${badgeSit}</td>
           <td class="p-2 text-center">
-            <button onclick="deleteStudentRow(${idx})" title="Eliminar estudiante" class="text-rose-500 hover:text-rose-700 font-bold px-1.5 py-0.5 rounded hover:bg-rose-50">✕</button>
+            
           </td>
         </tr>`;
       });
@@ -1337,43 +1257,6 @@
       }
 
       recalculateAll();
-    }
-
-    function addEmptyStudentRow() {
-      const students = getCurrentStudents();
-      students.push({
-        id: Date.now(),
-        name: `ESTUDIANTE ${students.length + 1}`,
-        answers: {}
-      });
-      saveState();
-      renderMatrixTable();
-      recalculateAll();
-      showToast("Nueva fila agregada.", "info");
-    }
-
-    function deleteStudentRow(idx) {
-      const students = getCurrentStudents();
-      students.splice(idx, 1);
-      saveState();
-      renderMatrixTable();
-      recalculateAll();
-      showToast("Estudiante eliminado de la sección.", "info");
-    }
-
-    function askClearSection() {
-      document.getElementById("confirmModalTitle").textContent = `Limpiar datos de ${appState.currentGrade} "${appState.currentSection}"`;
-      document.getElementById("confirmModalText").textContent = "Se eliminarán todos los estudiantes y respuestas registradas en esta sección. Esta acción no afecta a las demás secciones.";
-      const yesBtn = document.getElementById("confirmModalYesBtn");
-      yesBtn.onclick = () => {
-        appState.data[getAulaKey()] = [];
-        saveState();
-        renderMatrixTable();
-        recalculateAll();
-        closeModal("confirmModal");
-        showToast("Sección limpiada correctamente.", "info");
-      };
-      openModal("confirmModal");
     }
 
     // =========================================================================
@@ -1693,7 +1576,6 @@
             <td class="p-2.5 text-slate-600">${q.compShort}</td>
             <td class="p-2.5 text-slate-700 font-medium">${q.cap}</td>
             <td class="p-2.5 text-slate-600">${q.perf}</td>
-            <td class="p-2.5 text-center font-bold">${q.key}</td>
             <td class="p-2.5 text-center font-bold text-emerald-700">${q.achieved}</td>
             <td class="p-2.5 text-center font-bold text-amber-700">${q.partial}</td>
             <td class="p-2.5 text-center font-bold text-rose-700">${q.wrong}</td>
@@ -1800,7 +1682,6 @@
             <td class="p-2 text-slate-600">${r.q.compShort}</td>
             <td class="p-2 text-slate-600">${r.q.cap}</td>
             <td class="p-2 text-slate-500">${r.q.perf}</td>
-            <td class="p-2 text-center font-bold">${r.q.key}</td>
             <td class="p-2 text-center font-bold">${r.raw}</td>
             <td class="p-2 text-center"><span class="px-2 py-0.5 rounded border text-[10px] font-extrabold ${badgeCls}">${r.ev.label}</span></td>
           </tr>
@@ -1948,10 +1829,10 @@
         if (q.type === "CERRADA") {
           optionsHtml = `
             <option value="" ${val === "" ? "selected" : ""}>Sin respuesta</option>
-            <option value="A" ${val === "A" ? "selected" : ""}>A ${q.key === "A" ? "(Clave)" : ""}</option>
-            <option value="B" ${val === "B" ? "selected" : ""}>B ${q.key === "B" ? "(Clave)" : ""}</option>
-            <option value="C" ${val === "C" ? "selected" : ""}>C ${q.key === "C" ? "(Clave)" : ""}</option>
-            <option value="D" ${val === "D" ? "selected" : ""}>D ${q.key === "D" ? "(Clave)" : ""}</option>
+            <option value="A" ${val === "A" ? "selected" : ""}>A </option>
+            <option value="B" ${val === "B" ? "selected" : ""}>B </option>
+            <option value="C" ${val === "C" ? "selected" : ""}>C </option>
+            <option value="D" ${val === "D" ? "selected" : ""}>D </option>
           `;
         } else {
           optionsHtml = `
@@ -1966,7 +1847,7 @@
           <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-2xs flex items-center justify-between gap-2">
             <div>
               <span class="font-extrabold text-xs text-slate-900">Pregunta ${q.num}</span>
-              <span class="block text-[10px] ${q.type === "CERRADA" ? "text-blue-600" : "text-purple-600"} font-semibold">${q.type === "CERRADA" ? "Clave: " + q.key : "Abierta"}</span>
+              <span class="block text-[10px] ${q.type === "CERRADA" ? "text-blue-600" : "text-purple-600"} font-semibold">${q.type === "CERRADA" ? "Cerrada" : "Abierta"}</span>
             </div>
             <select onchange="handleModalSingleAnswer(${idx}, ${q.num}, this.value)"
               class="px-2 py-1 rounded-lg border text-xs font-bold ${cls}">
@@ -1982,131 +1863,9 @@
       populateSingleFormFields();
     }
 
-    function openRubricModal() {
-      const matrix = getCurrentMatrix();
-      updateGradeDynamicLabels();
-      const tbody = document.getElementById("rubricModalBody");
-      tbody.innerHTML = matrix.map(q => `
-        <tr class="hover:bg-slate-50">
-          <td class="p-2 text-center font-extrabold text-slate-900">P${q.num}</td>
-          <td class="p-2 font-semibold text-slate-700">${q.situation}</td>
-          <td class="p-2">
-            <div class="font-bold text-blue-950">${q.compShort}</div>
-            <div class="text-slate-600">${q.cap}</div>
-          </td>
-          <td class="p-2 text-slate-600">${q.perf}</td>
-          <td class="p-2 text-center">
-            <span class="px-2 py-0.5 rounded font-bold text-[10px] ${q.type === "CERRADA" ? "bg-blue-100 text-blue-800" : "bg-purple-100 text-purple-800"}">${q.type}</span>
-          </td>
-          <td class="p-2 text-slate-800 bg-amber-50/40 font-medium">${q.rubric}</td>
-        </tr>
-      `).join("");
-      openModal("rubricModal");
-    }
-
     // =========================================================================
     // 11. IMPORTACIÓN / EXPORTACIÓN EXCEL
     // =========================================================================
-    function openImportModal() {
-      document.getElementById("importModalAulaLabel").textContent = `${appState.currentGrade} Secundaria — Sección "${appState.currentSection}"`;
-      document.getElementById("pasteNamesTextarea").value = "";
-      document.getElementById("excelFileInput").value = "";
-      openModal("importModal");
-    }
-
-    function importFromTextarea(replace) {
-      const raw = document.getElementById("pasteNamesTextarea").value;
-      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
-      if (lines.length === 0) {
-        showToast("Escribe o pega al menos un nombre de estudiante.", "error");
-        return;
-      }
-
-      const newStudents = lines.map((name, i) => ({
-        id: Date.now() + i,
-        name: name.replace(/^\d+[\.\-\)\s]+/, "").trim(),
-        answers: {}
-      }));
-
-      if (replace) {
-        appState.data[getAulaKey()] = newStudents;
-      } else {
-        appState.data[getAulaKey()] = [...getCurrentStudents(), ...newStudents];
-      }
-
-      saveState();
-      renderMatrixTable();
-      recalculateAll();
-      closeModal("importModal");
-      showToast(`${newStudents.length} estudiantes cargados en ${appState.currentGrade} "${appState.currentSection}".`, "success");
-    }
-
-    function handleExcelUpload(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const matrix = getCurrentMatrix();
-
-      const reader = new FileReader();
-      reader.onload = function (e) {
-        try {
-          const data = new Uint8Array(e.target.result);
-          const workbook = XLSX.read(data, { type: "array" });
-          const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-          const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
-
-          const imported = [];
-          rows.forEach((row, rIdx) => {
-            if (!row || row.length === 0) return;
-            const firstCells = row.slice(0, 3).join(" ").toUpperCase();
-            if (firstCells.includes("APELLIDOS") || firstCells.includes("ESTUDIANTE") || firstCells.includes("NOMBRE")) return;
-
-            let studentName = "";
-            let startQCol = 1;
-            if (typeof row[0] === "number" && typeof row[1] === "string") {
-              studentName = row[1].trim();
-              startQCol = 2;
-            } else if (typeof row[0] === "string" && row[0].trim().length > 1) {
-              studentName = row[0].trim();
-              startQCol = 1;
-            }
-
-            if (!studentName) return;
-
-            const answers = {};
-            matrix.forEach((q, qIdx) => {
-              const cellVal = row[startQCol + qIdx];
-              if (cellVal !== undefined && cellVal !== null) {
-                const v = cellVal.toString().trim().toUpperCase();
-                if (q.type === "CERRADA" && ["A", "B", "C", "D"].includes(v)) {
-                  answers[q.num] = v;
-                } else if (q.type === "ABIERTA" && ["ADECUADA", "PARCIAL", "INADECUADA"].includes(v)) {
-                  answers[q.num] = v;
-                }
-              }
-            });
-
-            imported.push({ id: Date.now() + rIdx, name: studentName, answers });
-          });
-
-          if (imported.length === 0) {
-            showToast("No se encontraron nombres válidos en el archivo Excel.", "error");
-            return;
-          }
-
-          appState.data[getAulaKey()] = imported;
-          saveState();
-          renderMatrixTable();
-          recalculateAll();
-          closeModal("importModal");
-          showToast(`Se importaron ${imported.length} estudiantes desde Excel.`, "success");
-        } catch (err) {
-          console.error(err);
-          showToast("Error al leer el archivo Excel. Verifica el formato.", "error");
-        }
-      };
-      reader.readAsArrayBuffer(file);
-    }
-
     function exportFullExcel() {
       const students = getCurrentStudents();
       const matrix = getCurrentMatrix();
@@ -2254,9 +2013,12 @@
         const eraPrimera = primeraCarga;
         primeraCarga = false;
         if (remoto === null) {
-          // Primera vez que se sube esta sección: se conserva lo que ya estaba en este equipo.
-          if (eraPrimera && local.length) pushSeccion();
-          else { appState.data[key] = []; guardarLocal(); renderMatrixTable(); recalculateAll(); }
+          // Primera carga: se sube lo que ya se trabajó en este equipo (p. ej., sin conexión).
+          if (eraPrimera && local.length) { pushSeccion(); return; }
+          appState.data[key] = [];
+          guardarLocal();
+          renderMatrixTable();
+          recalculateAll();
           return;
         }
         const nuevo = desdeFirebase(remoto);
@@ -2293,16 +2055,13 @@
           showToast(`La lista del colegio no tiene estudiantes en ${appState.currentGrade} "${appState.currentSection}".`, "error");
           return;
         }
-        const actuales = getCurrentStudents();
-        const porId = new Map(actuales.map(st => [String(st.id), st]));
-        const idsRoster = new Set(roster.map(([id]) => id));
+        const porId = new Map(getCurrentStudents().map(st => [String(st.id), st]));
         const nuevos = roster.map(([id, a]) => ({ id, name: a.nombre, answers: (porId.get(id) || {}).answers || {} }));
-        const extras = actuales.filter(st => !idsRoster.has(String(st.id)));
-        appState.data[getAulaKey()] = [...nuevos, ...extras];
+        appState.data[getAulaKey()] = nuevos;
         saveState();
         renderMatrixTable();
         recalculateAll();
-        showToast(`${nuevos.length} estudiantes cargados desde la lista del colegio${extras.length ? ` (${extras.length} adicionales conservados)` : ""}.`, "success");
+        showToast(`${nuevos.length} estudiantes cargados desde la lista del colegio.`, "success");
       } catch (e) {
         showToast("No se pudo leer la lista del colegio: " + e.message, "error");
       }
