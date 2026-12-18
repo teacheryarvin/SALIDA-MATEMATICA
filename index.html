@@ -180,6 +180,7 @@
         <button id="tab-btn-resultado3" onclick="switchTab('resultado3')" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap text-slate-300 hover:bg-slate-800">
           4. Resultado 3: Tabla Dinámica (Filtros)
         </button>
+        <button id="tab-btn-niveles" onclick="switchTab('niveles')" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap text-slate-300 hover:bg-slate-800">📈 Niveles de logro</button>
         <button id="tab-btn-simon" onclick="switchTab('simon')" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap text-slate-300 hover:bg-slate-800">
           5. Reporte de Refuerzo
         </button>
@@ -499,6 +500,20 @@
     <!-- ===================================================================== -->
     <!-- PESTAÑA 5: REPORTE SIMON (ETAPA 3 - REFUERZO ESCOLAR)                 -->
     <!-- ===================================================================== -->
+    <div id="view-niveles" class="tab-view hidden space-y-5">
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-800">Niveles de logro (AD, A, B, C)</h2>
+          <p class="text-xs text-slate-500">Solo estudiantes que completaron todas las preguntas. Cortes: AD ≥ 90 %, A ≥ 66 %, B ≥ 50 %, C &lt; 50 %.</p>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="renderNiveles()" class="px-3 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold">Actualizar</button>
+          <button onclick="descargarNiveles()" class="px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold">Descargar Excel</button>
+        </div>
+      </div>
+      <div id="contenidoNiveles" class="space-y-5 text-sm"></div>
+    </div>
+
     <div id="view-simon" class="tab-view hidden space-y-5">
       <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
@@ -1970,6 +1985,7 @@
         b.classList.toggle("hover:bg-slate-800", !on);
       });
       recalculateAll();
+      if (name === "niveles") renderNiveles();
     }
 
     // =========================================================================
@@ -2087,6 +2103,129 @@
       } catch (e) {
         showToast("No se pudo leer la lista del colegio: " + e.message, "error");
       }
+    }
+
+    // =========================================================================
+    // 16. NIVELES DE LOGRO (AD, A, B, C) POR GRADO, SECCIÓN Y COMPETENCIA
+    // Cortes iguales a Comunicación. Solo cuentan los estudiantes que completaron todas las preguntas.
+    // =========================================================================
+    function nivelDe(pct) {
+      if (pct >= 90) return "AD";
+      if (pct >= 66) return "A";
+      if (pct >= 50) return "B";
+      return "C";
+    }
+
+    async function leerTodasLasSecciones() {
+      if (db) {
+        const snap = await db.ref("matematica").once("value");
+        return snap.val() || {};
+      }
+      const out = {};
+      Object.entries(appState.data).forEach(([k, lista]) => {
+        out[k.replace("°", "")] = lista.reduce((o, st) => { o[String(st.id)] = { nombre: st.name, R: st.answers }; return o; }, {});
+      });
+      return out;
+    }
+
+    function calcularNiveles(todo) {
+      const grados = Object.keys(MATRICES_BY_GRADE);
+      const resGrado = {}, resSeccion = {}, resComp = {};
+      grados.forEach(g => {
+        const gn = g.replace("°", "");
+        const matrix = MATRICES_BY_GRADE[g];
+        const N = matrix.length;
+        const comps = [...new Set(matrix.map(q => q.comp))];
+        resGrado[g] = { g, n: 0, AD: 0, A: 0, B: 0, C: 0 };
+        resComp[g] = {};
+        comps.forEach(c => resComp[g][c] = { g, comp: c, n: 0, AD: 0, A: 0, B: 0, C: 0 });
+        Object.keys(todo).filter(k => k.startsWith(gn + "_")).forEach(k => {
+          const sec = k.slice(gn.length + 1);
+          const alumnos = todo[k] || {};
+          const S = resSeccion[g + "|" + sec] = resSeccion[g + "|" + sec] || { g, sec, n: 0, AD: 0, A: 0, B: 0, C: 0 };
+          Object.values(alumnos).forEach(a => {
+            if (!a) return;
+            const R = a.R || {};
+            const respondidas = matrix.filter(q => R[q.num]).length;
+            if (respondidas < N) return; // solo completos
+            let puntos = 0;
+            const porComp = {};
+            comps.forEach(c => porComp[c] = { p: 0, t: 0 });
+            matrix.forEach(q => {
+              const res = evaluateAnswer(q, R[q.num]);
+              const pts = res.isAchieved ? 1 : (res.isPartial ? 0.5 : 0);
+              puntos += pts;
+              porComp[q.comp].p += pts;
+              porComp[q.comp].t += 1;
+            });
+            const nivel = nivelDe(Math.round(puntos / N * 100));
+            resGrado[g].n++; resGrado[g][nivel]++;
+            S.n++; S[nivel]++;
+            comps.forEach(c => {
+              const pc = porComp[c].t ? Math.round(porComp[c].p / porComp[c].t * 100) : 0;
+              const r = resComp[g][c];
+              r.n++; r[nivelDe(pc)]++;
+            });
+          });
+        });
+      });
+      return {
+        porGrado: grados.map(g => resGrado[g]),
+        porSeccion: Object.values(resSeccion).sort((a, b) => a.g.localeCompare(b.g) || a.sec.localeCompare(b.sec)),
+        porComp: grados.flatMap(g => Object.values(resComp[g]))
+      };
+    }
+
+    const pctNivel = (a, b) => b ? (a / b * 100).toFixed(1) + " %" : "—";
+    const numNivel = (a, b) => b ? Math.round(a / b * 1000) / 10 : "";
+    let NIVELES = null;
+
+    function filaNivel(r, extra) {
+      return `<tr>${extra}<td>${r.n}</td><td>${r.AD}</td><td>${r.A}</td><td>${r.B}</td><td>${r.C}</td><td>${pctNivel(r.AD, r.n)}</td><td>${pctNivel(r.A, r.n)}</td><td>${pctNivel(r.B, r.n)}</td><td>${pctNivel(r.C, r.n)}</td></tr>`;
+    }
+
+    function pintarNiveles(res) {
+      const cab = (primeras) => `<tr>${primeras}<th>Evaluados</th><th>AD</th><th>A</th><th>B</th><th>C</th><th>% AD</th><th>% A</th><th>% B</th><th>% C</th></tr>`;
+      let h = `<div class="bg-white rounded-xl border border-slate-200 p-4 overflow-x-auto"><h3 class="font-bold text-slate-800 mb-2">Por grado</h3><table class="w-full text-center text-xs"><thead class="bg-slate-100">${cab("<th>Grado</th>")}</thead><tbody>`;
+      const tot = { n: 0, AD: 0, A: 0, B: 0, C: 0 };
+      res.porGrado.forEach(r => { Object.keys(tot).forEach(k => tot[k] += r[k]); h += filaNivel(r, `<td class="font-bold">${r.g}</td>`); });
+      h += filaNivel({ ...tot }, `<td class="font-bold">TOTAL IE</td>`) + `</tbody></table></div>`;
+      h += `<div class="bg-white rounded-xl border border-slate-200 p-4 overflow-x-auto"><h3 class="font-bold text-slate-800 mb-2">Por sección</h3><table class="w-full text-center text-xs"><thead class="bg-slate-100">${cab("<th>Grado</th><th>Sección</th>")}</thead><tbody>`;
+      res.porSeccion.forEach(r => { h += filaNivel(r, `<td class="font-bold">${r.g}</td><td>${r.sec}</td>`); });
+      h += `</tbody></table></div>`;
+      h += `<div class="bg-white rounded-xl border border-slate-200 p-4 overflow-x-auto"><h3 class="font-bold text-slate-800 mb-2">Por competencia</h3><table class="w-full text-center text-xs"><thead class="bg-slate-100">${cab("<th>Grado</th><th>Competencia</th>")}</thead><tbody>`;
+      res.porComp.forEach(r => { h += filaNivel(r, `<td class="font-bold">${r.g}</td><td class="text-left">${escapeHtml(r.comp)}</td>`); });
+      h += `</tbody></table></div>`;
+      document.getElementById("contenidoNiveles").innerHTML = h;
+    }
+
+    async function renderNiveles() {
+      const cont = document.getElementById("contenidoNiveles");
+      cont.innerHTML = `<p class="text-slate-500 text-xs">Cargando…</p>`;
+      try {
+        const todo = await leerTodasLasSecciones();
+        NIVELES = calcularNiveles(todo);
+        pintarNiveles(NIVELES);
+      } catch (e) {
+        cont.innerHTML = `<p class="text-rose-600 text-xs">No se pudieron leer los datos: ${escapeHtml(e.message)}</p>`;
+      }
+    }
+
+    function descargarNiveles() {
+      if (!NIVELES) { showToast("Primero abre la pestaña para cargar los datos.", "error"); return; }
+      const wb = XLSX.utils.book_new();
+      const enc = ["Evaluados", "AD", "A", "B", "C", "% AD", "% A", "% B", "% C"];
+      const fila = (r) => [r.n, r.AD, r.A, r.B, r.C, numNivel(r.AD, r.n), numNivel(r.A, r.n), numNivel(r.B, r.n), numNivel(r.C, r.n)];
+      const hojaG = [["Grado", ...enc]];
+      NIVELES.porGrado.forEach(r => hojaG.push([r.g, ...fila(r)]));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(hojaG), "Por grado");
+      const hojaS = [["Grado", "Sección", ...enc]];
+      NIVELES.porSeccion.forEach(r => hojaS.push([r.g, r.sec, ...fila(r)]));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(hojaS), "Por sección");
+      const hojaC = [["Grado", "Competencia", ...enc]];
+      NIVELES.porComp.forEach(r => hojaC.push([r.g, r.comp, ...fila(r)]));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(hojaC), "Por competencia");
+      XLSX.writeFile(wb, "Matematica_Niveles_de_logro.xlsx");
     }
 
     // =========================================================================
