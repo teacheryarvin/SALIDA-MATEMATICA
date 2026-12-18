@@ -162,6 +162,9 @@
           <button onclick="generarTabla()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs transition">Generar tabla (lista del colegio)</button>
           <button onclick="document.getElementById('inputListaTodo').click()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition">Importar lista completa (Excel)</button>
           <input type="file" id="inputListaTodo" accept=".xlsx,.xls,.csv" class="hidden" onchange="importarListaCompleta(event)" />
+          <button onclick="descargarPlantillaRespuestas()" class="px-3 py-1.5 rounded-lg bg-slate-600 hover:bg-slate-500 text-white font-semibold text-xs transition">Plantilla de respuestas (Excel)</button>
+          <button onclick="document.getElementById('inputRespuestas').click()" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs transition">Importar respuestas (Excel)</button>
+          <input type="file" id="inputRespuestas" accept=".xlsx,.xls" class="hidden" onchange="importarRespuestas(event)" />
         </div>
       </div>
     </div>
@@ -527,8 +530,8 @@
         <div class="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-lg border border-slate-200">
           <label class="text-xs font-bold text-slate-700">Umbral "Previo al grado" (&lt; % logro):</label>
           <select id="simonThresholdSelect" onchange="recalculateAll()" class="px-2 py-1 rounded border border-slate-300 text-xs font-bold bg-white">
-            <option value="50" selected>Menos de 50%</option>
-            <option value="60">Menos de 60%</option>
+            <option value="50">Menos de 50%</option>
+            <option value="60" selected>Menos de 60%</option>
             <option value="40">Menos de 40%</option>
           </select>
         </div>
@@ -993,9 +996,15 @@
     // =========================================================================
     // 3. MOTOR DE EVALUACIÓN Y CALIFICACIÓN AUTOMÁTICA (DINÁMICO POR GRADO)
     // =========================================================================
+    // Valores que NO son una respuesta: vacío, guion, SR, SIN RESPUESTA, NR y N/R
+    const VALORES_SIN_RESPUESTA = ["", "-", "SR", "SIN RESPUESTA", "SIN_RESPUESTA", "NR", "N/R"];
+    function esRespuesta(rawVal) {
+      return !VALORES_SIN_RESPUESTA.includes(String(rawVal ?? "").trim().toUpperCase());
+    }
+
     function evaluateAnswer(qMeta, rawVal) {
       const val = (rawVal || "").toString().trim().toUpperCase();
-      if (!val || val === "-" || val === "SR" || val === "SIN RESPUESTA") {
+      if (!esRespuesta(val)) {
         return {
           status: "SIN_RESPUESTA",
           label: qMeta.type === "CERRADA" ? "SIN RESPUESTA-CERRADA" : "SIN RESPUESTA-ABIERTA",
@@ -1093,7 +1102,7 @@
       // Porcentaje de logro (Adecuadas/Correctas + 0.5 * Parciales) sobre total de ítems del grado
       const scorePoints = achieved + (partial * 0.5);
       const pct = totalQ > 0 ? Math.round((scorePoints / totalQ) * 100) : 0;
-      const threshold = parseInt(document.getElementById("simonThresholdSelect")?.value || "50", 10);
+      const threshold = parseInt(document.getElementById("simonThresholdSelect")?.value || "60", 10);
       const isPrevio = pct < threshold;
 
       return { achieved, partial, wrong, sr, scorePoints, pct, isPrevio, compStats };
@@ -2148,7 +2157,7 @@
           Object.values(alumnos).forEach(a => {
             if (!a) return;
             const R = a.R || {};
-            const respondidas = matrix.filter(q => R[q.num]).length;
+            const respondidas = matrix.filter(q => esRespuesta(R[q.num])).length;
             if (respondidas < N) return; // solo completos
             let puntos = 0;
             const porComp = {};
@@ -2302,7 +2311,7 @@
           comps.forEach(c => S.comps[c] = { n: 0, AD: 0, A: 0, B: 0, C: 0 });
           alumnos.forEach(a => {
             const R = a.R || {};
-            const respondidas = matrix.filter(q => R[q.num]).length;
+            const respondidas = matrix.filter(q => esRespuesta(R[q.num])).length;
             const est = { n: a.n || 0, nombre: a.nombre || "", estado: "Sin respuestas", pct: null, nivel: null, comps: {} };
             if (respondidas > 0) { S.dieron++; est.estado = "Incompleto"; }
             if (respondidas === N) {
@@ -2575,6 +2584,127 @@
             if (Object.keys(lote).length) await db.ref(ruta).update(lote);
           }
           showToast(`${nuevos} estudiantes agregados en ${claves.length} secciones${repetidos ? ` · ${repetidos} ya existían` : ""}.`, "success");
+        } catch (err) {
+          showToast("No se pudo importar: " + err.message, "error");
+          console.error(err);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // =========================================================================
+    // 15b. IMPORTAR RESPUESTAS DESDE EXCEL
+    // Formato de la hoja de resultados: fila de encabezados con "p1", "p2"… y
+    // una fila por estudiante (N° en la primera columna). Preguntas cerradas:
+    // A-D. Preguntas abiertas: A = ADECUADA, P = PARCIAL, I = INADECUADA.
+    // El grado se toma del nombre de la hoja (1ro, 2do, 3ro, 4to, 5to) y debe
+    // coincidir con el grado seleccionado. La sección es la seleccionada.
+    // =========================================================================
+    const NOMBRE_HOJA_GRADO = { "1°": "1ro", "2°": "2do", "3°": "3ro", "4°": "4to", "5°": "5to" };
+    const LETRA_ABIERTA = { A: "ADECUADA", P: "PARCIAL", I: "INADECUADA" };
+    const normClave = v => normNombre(v).replace(/[,.]/g, "").replace(/\s+/g, " ").trim();
+
+    function descargarPlantillaRespuestas() {
+      const g = appState.currentGrade, sec = appState.currentSection;
+      const matrix = [...getCurrentMatrix()].sort((a, b) => a.num - b.num);
+      const N = matrix.length;
+      const filas = [];
+      filas.push([`Plantilla de respuestas · ${g} grado · Sección ${sec}`]);
+      filas.push([`Escriba en cada celda la respuesta: A, B, C o D en preguntas cerradas; A = ADECUADA, P = PARCIAL, I = INADECUADA en preguntas abiertas. Deje en blanco lo que no respondió. No cambie la fila de encabezados.`]);
+      filas.push(["", "Tipo de pregunta", ...matrix.map(q => q.type === "ABIERTA" ? "ABIERTA" : "CERRADA")]);
+      filas.push(["N°", "Apellidos y nombres", ...matrix.map(q => `p${q.num}`)]);
+      for (let i = 1; i <= 40; i++) filas.push([i, "", ...Array(N).fill("")]);
+      const ws = XLSX.utils.aoa_to_sheet(filas);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, NOMBRE_HOJA_GRADO[g] || "Hoja1");
+      XLSX.writeFile(wb, `Plantilla_Respuestas_${NOMBRE_HOJA_GRADO[g] || "grado"}_${sec}.xlsx`);
+    }
+
+    function importarRespuestas(event) {
+      const file = event.target.files[0];
+      event.target.value = "";
+      if (!file) return;
+      if (!db) { showToast("Sin conexión a Firebase: no se pueden guardar las respuestas.", "error"); return; }
+      const reader = new FileReader();
+      reader.onload = async e => {
+        try {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
+          const nombreHoja = wb.SheetNames[0];
+          const hoja = wb.Sheets[nombreHoja];
+          const gn = gradoNum(), sec = appState.currentSection;
+          const gHoja = normGrado(nombreHoja);
+          if (gHoja && gHoja !== gn) {
+            showToast(`El archivo es de ${gHoja}.° grado, pero está seleccionado ${gn}.° grado. Cambie el grado arriba y vuelva a importar.`, "error");
+            return;
+          }
+          const rows = XLSX.utils.sheet_to_json(hoja, { header: 1, defval: "" });
+          const iCab = rows.findIndex(r => r.some(c => String(c).trim().toLowerCase() === "p1"));
+          if (iCab < 0) { showToast('No encuentro la fila de encabezados con "p1", "p2"…', "error"); return; }
+          const cab = rows[iCab].map(c => String(c).trim().toLowerCase());
+          const cN = cab.findIndex(h => /nombre|apellido|estudiante/.test(h));
+          if (cN < 0) { showToast('No encuentro la columna "Apellidos y nombres".', "error"); return; }
+          // Solo la primera aparición de cada pN: la hoja puede repetir p1…pN en la zona de puntajes
+          const primera = {};
+          cab.forEach((h, i) => { if (/^p\d+$/.test(h) && !(h in primera)) primera[h] = i; });
+          const cols = Object.values(primera).sort((a, b) => +cab[a].slice(1) - +cab[b].slice(1));
+          const matrix = [...getCurrentMatrix()].sort((a, b) => a.num - b.num);
+          if (cols.length !== matrix.length) {
+            showToast(`El archivo tiene ${cols.length} preguntas y el ${gn}.° grado tiene ${matrix.length}.`, "error");
+            return;
+          }
+          const desajuste = cols.findIndex((ci, j) => cab[ci] !== `p${matrix[j].num}`);
+          if (desajuste >= 0) { showToast(`La columna ${cab[cols[desajuste]]} no corresponde a la pregunta ${matrix[desajuste].num}.`, "error"); return; }
+
+          const alumnos = [], errores = [];
+          rows.slice(iCab + 1).forEach((r, i) => {
+            if (typeof r[0] !== "number") return; // títulos, filas de tipo o vacías
+            const nombre = normNombre(r[cN]);
+            if (!nombre) return;
+            const R = {};
+            cols.forEach((ci, j) => {
+              const q = matrix[j];
+              const raw = String(r[ci] ?? "").trim().toUpperCase();
+              if (!raw || VALORES_SIN_RESPUESTA.includes(raw)) return; // vacío, NR, N/R, SR
+              let valor = null;
+              if (q.type === "ABIERTA") valor = LETRA_ABIERTA[raw] || (["ADECUADA", "PARCIAL", "INADECUADA"].includes(raw) ? raw : null);
+              else if (/^[ABCD]$/.test(raw)) valor = raw;
+              if (valor) R[q.num] = valor;
+              else errores.push(`fila ${iCab + i + 2}, p${q.num}: "${raw}"`);
+            });
+            alumnos.push({ nombre, R });
+          });
+          if (errores.length) {
+            showToast(`No se importó. Revise estos valores: ${errores.slice(0, 5).join("; ")}${errores.length > 5 ? "…" : ""}`, "error");
+            return;
+          }
+          if (!alumnos.length) { showToast("No encontré estudiantes en el archivo.", "error"); return; }
+
+          const rutaR = `evaluaciones/eval_${gn}_${sec}/alumnos`;
+          const ros = (await db.ref(rutaR).once("value")).val() || {};
+          const porNombre = {};
+          Object.entries(ros).forEach(([id, a]) => { if (a && a.nombre) porNombre[normClave(a.nombre)] = { id, n: a.n || 0 }; });
+          let maxN = Math.max(0, ...Object.values(ros).map(a => (a && a.n) || 0));
+          const nuevosRoster = {}, lote = {};
+          let nuevos = 0, conRespuestas = 0;
+          alumnos.forEach(al => {
+            const k = normClave(al.nombre);
+            let ref = porNombre[k];
+            if (!ref) {
+              const id = db.ref(rutaR).push().key;
+              ref = { id, n: ++maxN };
+              nuevosRoster[id] = { n: ref.n, nombre: al.nombre };
+              porNombre[k] = ref;
+              nuevos++;
+            }
+            if (Object.keys(al.R).length) conRespuestas++;
+            lote[ref.id] = { n: ref.n, nombre: al.nombre, R: al.R };
+          });
+          const sinRespuestas = alumnos.length - conRespuestas;
+          if (!confirm(`Se importarán ${alumnos.length} estudiantes al ${gn}.° "${sec}".\n• ${conRespuestas} con respuestas y ${sinRespuestas} sin respuestas.\n• ${nuevos} no estaban en la lista del colegio y se agregarán a ella.\n• Las respuestas anteriores de estos estudiantes se reemplazan.\n\n¿Continuar?`)) return;
+
+          if (Object.keys(nuevosRoster).length) await db.ref(rutaR).update(nuevosRoster);
+          await db.ref(`matematica/${gn}_${sec}`).update(lote);
+          showToast(`${alumnos.length} estudiantes importados al ${gn}.° "${sec}"${nuevos ? ` · ${nuevos} agregados a la lista` : ""}. Use "Generar tabla" si la sección está abierta.`, "success");
         } catch (err) {
           showToast("No se pudo importar: " + err.message, "error");
           console.error(err);
