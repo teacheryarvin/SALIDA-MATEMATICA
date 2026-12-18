@@ -2184,9 +2184,57 @@
       return `<tr>${extra}<td>${r.n}</td><td>${r.AD}</td><td>${r.A}</td><td>${r.B}</td><td>${r.C}</td><td>${pctNivel(r.AD, r.n)}</td><td>${pctNivel(r.A, r.n)}</td><td>${pctNivel(r.B, r.n)}</td><td>${pctNivel(r.C, r.n)}</td></tr>`;
     }
 
+    let NIV_CHARTS = [];
+    const COLORES_NIVEL = { AD: "#10b981", A: "#3b82f6", B: "#f59e0b", C: "#ef4444" };
+
+    function tarjetaGrafico(titulo, id, alto, ancho = "") {
+      return `<div class="bg-white rounded-xl border border-slate-200 p-4 ${ancho}"><h3 class="font-bold text-slate-800 mb-2">${titulo}</h3><div style="position:relative;height:${alto}px"><canvas id="${id}"></canvas></div></div>`;
+    }
+
+    function dibujarNiveles(res) {
+      NIV_CHARTS.forEach(c => c.destroy());
+      NIV_CHARTS = [];
+      if (typeof Chart === "undefined") return;
+      const crear = (id, filas, etiqueta, horizontal) => {
+        const ctx = document.getElementById(id);
+        if (!ctx) return;
+        const eje = horizontal ? "x" : "y", cat = horizontal ? "y" : "x";
+        const datasets = ["AD", "A", "B", "C"].map(k => ({
+          label: k,
+          data: filas.map(r => r.n ? +(r[k] / r.n * 100).toFixed(1) : 0),
+          counts: filas.map(r => r[k]),
+          backgroundColor: COLORES_NIVEL[k],
+          borderWidth: 0
+        }));
+        NIV_CHARTS.push(new Chart(ctx, {
+          type: "bar",
+          data: { labels: filas.map(etiqueta), datasets },
+          options: {
+            indexAxis: horizontal ? "y" : "x",
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              [eje]: { stacked: true, min: 0, max: 100, title: { display: true, text: "% de estudiantes" } },
+              [cat]: { stacked: true, ticks: { autoSkip: false } }
+            },
+            plugins: {
+              legend: { position: "bottom" },
+              tooltip: { callbacks: { label: c => `${c.dataset.label}: ${c.raw}% (${c.dataset.counts[c.dataIndex]} est.)` } }
+            }
+          }
+        }));
+      };
+      crear("chGrado", res.porGrado, r => r.g, false);
+      crear("chSeccion", res.porSeccion.filter(r => r.n > 0), r => `${r.g} ${r.sec}`, false);
+      crear("chComp", res.porComp.filter(r => r.n > 0), r => `${r.g} · ${r.comp}`, true);
+    }
+
     function pintarNiveles(res) {
       const cab = (primeras) => `<tr>${primeras}<th>Evaluados</th><th>AD</th><th>A</th><th>B</th><th>C</th><th>% AD</th><th>% A</th><th>% B</th><th>% C</th></tr>`;
-      let h = `<div class="bg-white rounded-xl border border-slate-200 p-4 overflow-x-auto"><h3 class="font-bold text-slate-800 mb-2">Por grado</h3><table class="w-full text-center text-xs"><thead class="bg-slate-100">${cab("<th>Grado</th>")}</thead><tbody>`;
+      const compFilas = res.porComp.filter(r => r.n > 0).length;
+      let h = `<div class="grid grid-cols-1 xl:grid-cols-2 gap-5">${tarjetaGrafico("Niveles por grado (%)", "chGrado", 280)}${tarjetaGrafico("Niveles por sección (%)", "chSeccion", 280)}</div>`;
+      h += `<div>${tarjetaGrafico("Niveles por competencia (%)", "chComp", Math.max(240, compFilas * 30 + 80), "w-full")}</div>`;
+      h += `<div class="bg-white rounded-xl border border-slate-200 p-4 overflow-x-auto"><h3 class="font-bold text-slate-800 mb-2">Por grado</h3><table class="w-full text-center text-xs"><thead class="bg-slate-100">${cab("<th>Grado</th>")}</thead><tbody>`;
       const tot = { n: 0, AD: 0, A: 0, B: 0, C: 0 };
       res.porGrado.forEach(r => { Object.keys(tot).forEach(k => tot[k] += r[k]); h += filaNivel(r, `<td class="font-bold">${r.g}</td>`); });
       h += filaNivel({ ...tot }, `<td class="font-bold">TOTAL IE</td>`) + `</tbody></table></div>`;
@@ -2197,6 +2245,7 @@
       res.porComp.forEach(r => { h += filaNivel(r, `<td class="font-bold">${r.g}</td><td class="text-left">${escapeHtml(r.comp)}</td>`); });
       h += `</tbody></table></div>`;
       document.getElementById("contenidoNiveles").innerHTML = h;
+      dibujarNiveles(res);
     }
 
     async function renderNiveles() {
