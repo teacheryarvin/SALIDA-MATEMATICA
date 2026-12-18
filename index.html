@@ -2629,9 +2629,13 @@
       reader.onload = async e => {
         try {
           const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
-          const nombreHoja = wb.SheetNames[0];
-          const hoja = wb.Sheets[nombreHoja];
           const gn = gradoNum(), sec = appState.currentSection;
+          // Elige la hoja del grado (p. ej. "2do"); si no hay, la que tenga la fila con "p1"
+          const hojaDelGrado = wb.SheetNames.find(n => normGrado(n) === gn);
+          const hojaConDatos = wb.SheetNames.find(n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: "" })
+            .some(r => r.some(c => String(c).trim().toLowerCase() === "p1")));
+          const nombreHoja = hojaDelGrado || hojaConDatos || wb.SheetNames[0];
+          const hoja = wb.Sheets[nombreHoja];
           const gHoja = normGrado(nombreHoja);
           if (gHoja && gHoja !== gn) {
             showToast(`El archivo es de ${gHoja}.° grado, pero está seleccionado ${gn}.° grado. Cambie el grado arriba y vuelva a importar.`, "error");
