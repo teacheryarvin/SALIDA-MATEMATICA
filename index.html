@@ -10,6 +10,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <!-- SheetJS (xlsx) para importar/exportar Excel real -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -508,7 +509,8 @@
         </div>
         <div class="flex gap-2">
           <button onclick="renderNiveles()" class="px-3 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold">Actualizar</button>
-          <button onclick="descargarNiveles()" class="px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold">Descargar Excel</button>
+          <button onclick="descargarNivelesPDF(this)" class="px-3 py-2 rounded-lg bg-rose-600 text-white text-xs font-bold">Descargar PDF</button>
+          <button onclick="descargarNivelesExcel(this)" class="px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold">Descargar Excel</button>
         </div>
       </div>
       <div id="contenidoNiveles" class="space-y-5 text-sm"></div>
@@ -2260,21 +2262,264 @@
       }
     }
 
-    function descargarNiveles() {
-      if (!NIVELES) { showToast("Primero abre la pestaña para cargar los datos.", "error"); return; }
-      const wb = XLSX.utils.book_new();
-      const enc = ["Evaluados", "AD", "A", "B", "C", "% AD", "% A", "% B", "% C"];
-      const fila = (r) => [r.n, r.AD, r.A, r.B, r.C, numNivel(r.AD, r.n), numNivel(r.A, r.n), numNivel(r.B, r.n), numNivel(r.C, r.n)];
-      const hojaG = [["Grado", ...enc]];
-      NIVELES.porGrado.forEach(r => hojaG.push([r.g, ...fila(r)]));
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(hojaG), "Por grado");
-      const hojaS = [["Grado", "Sección", ...enc]];
-      NIVELES.porSeccion.forEach(r => hojaS.push([r.g, r.sec, ...fila(r)]));
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(hojaS), "Por sección");
-      const hojaC = [["Grado", "Competencia", ...enc]];
-      NIVELES.porComp.forEach(r => hojaC.push([r.g, r.comp, ...fila(r)]));
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(hojaC), "Por competencia");
-      XLSX.writeFile(wb, "Matematica_Niveles_de_logro.xlsx");
+    // =========================================================================
+    // 16b. REPORTE DE NIVELES EN PDF Y EXCEL
+    // Mismo formato que el reporte de Comunicación: resumen, gráficos, tablas por
+    // grado, sección y competencia, y lista de estudiantes con su nivel.
+    // Solo los estudiantes que completaron el examen tienen nivel.
+    // =========================================================================
+    const NIV_ORDEN = ["AD", "A", "B", "C"];
+    const NIV_TEXTO = { AD: "AD (≥ 90 %)", A: "A (66–89 %)", B: "B (50–65 %)", C: "C (< 50 %)" };
+    const nombreCorto = c => c.replace(/^Resuelve problemas de /, "");
+    const p1 = (x, t) => t ? (x / t * 100).toFixed(1) + " %" : "—";
+    const nivelHTML = n => n ? `<b style="color:${COLORES_NIVEL[n]}">${n}</b>` : "—";
+    const vacioNiv = () => ({ AD: 0, A: 0, B: 0, C: 0 });
+
+    function sumarBloques(bloques) {
+      const t = { registrados: 0, dieron: 0, completos: 0, niv: vacioNiv(), comps: {} };
+      bloques.forEach(b => {
+        t.registrados += b.registrados; t.dieron += b.dieron; t.completos += b.completos;
+        NIV_ORDEN.forEach(k => t.niv[k] += b.niv[k]);
+        Object.entries(b.comps).forEach(([c, v]) => {
+          const d = t.comps[c] = t.comps[c] || { n: 0, AD: 0, A: 0, B: 0, C: 0 };
+          d.n += v.n;
+          NIV_ORDEN.forEach(k => d[k] += v[k]);
+        });
+      });
+      return t;
+    }
+
+    function construirReporteNiveles(todo) {
+      const grados = Object.keys(MATRICES_BY_GRADE).map(g => {
+        const gn = g.replace("°", "");
+        const matrix = MATRICES_BY_GRADE[g];
+        const N = matrix.length;
+        const comps = [...new Set(matrix.map(q => q.comp))];
+        const secciones = Object.keys(todo).filter(k => k.startsWith(gn + "_")).sort().map(k => {
+          const sec = k.slice(gn.length + 1);
+          const alumnos = Object.values(todo[k] || {}).filter(Boolean).sort((a, b) => (a.n || 0) - (b.n || 0));
+          const S = { g, sec, registrados: alumnos.length, dieron: 0, completos: 0, niv: vacioNiv(), comps: {}, estudiantes: [] };
+          comps.forEach(c => S.comps[c] = { n: 0, AD: 0, A: 0, B: 0, C: 0 });
+          alumnos.forEach(a => {
+            const R = a.R || {};
+            const respondidas = matrix.filter(q => R[q.num]).length;
+            const est = { n: a.n || 0, nombre: a.nombre || "", estado: "Sin respuestas", pct: null, nivel: null, comps: {} };
+            if (respondidas > 0) { S.dieron++; est.estado = "Incompleto"; }
+            if (respondidas === N) {
+              S.completos++; est.estado = "Completo";
+              let puntos = 0;
+              const porC = {};
+              comps.forEach(c => porC[c] = { p: 0, t: 0 });
+              matrix.forEach(q => {
+                const r = evaluateAnswer(q, R[q.num]);
+                const pts = r.isAchieved ? 1 : (r.isPartial ? 0.5 : 0);
+                puntos += pts;
+                porC[q.comp].p += pts;
+                porC[q.comp].t += 1;
+              });
+              est.pct = Math.round(puntos / N * 100);
+              est.nivel = nivelDe(est.pct);
+              S.niv[est.nivel]++;
+              comps.forEach(c => {
+                const pc = porC[c].t ? Math.round(porC[c].p / porC[c].t * 100) : 0;
+                const nc = nivelDe(pc);
+                est.comps[c] = { pct: pc, nivel: nc };
+                S.comps[c].n++;
+                S.comps[c][nc]++;
+              });
+            }
+            S.estudiantes.push(est);
+          });
+          return S;
+        });
+        return { g, comps, secciones, total: sumarBloques(secciones) };
+      });
+      return { grados, ie: sumarBloques(grados.flatMap(G => G.secciones)) };
+    }
+
+    const cabNiveles = primeras => `<tr>${primeras}<th>Registrados</th><th>Dieron examen</th><th>Completaron</th><th>AD</th><th>A</th><th>B</th><th>C</th><th>% AD</th><th>% A</th><th>% B</th><th>% C</th></tr>`;
+    const filaBloque = (b, primeras) => `<tr>${primeras}<td>${b.registrados}</td><td>${b.dieron}</td><td>${b.completos}</td>` +
+      NIV_ORDEN.map(k => `<td>${b.niv[k]}</td>`).join("") + NIV_ORDEN.map(k => `<td>${p1(b.niv[k], b.completos)}</td>`).join("") + `</tr>`;
+    const cabComp = `<tr><th>Competencia</th><th>Evaluados</th><th>AD</th><th>A</th><th>B</th><th>C</th><th>% AD</th><th>% A</th><th>% B</th><th>% C</th></tr>`;
+    const filaComp = (c, v) => `<tr><td class="l">${escapeHtml(c)}</td><td>${v.n}</td>` +
+      NIV_ORDEN.map(k => `<td>${v[k]}</td>`).join("") + NIV_ORDEN.map(k => `<td>${p1(v[k], v.n)}</td>`).join("") + `</tr>`;
+
+    const ESTILO_REPORTE = `<style>
+      .rp{width:730px;font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#0f172a;background:#fff;padding:4px}
+      .rp .rp-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #1e293b;padding-bottom:8px;margin-bottom:6px}
+      .rp .rp-t1{font-weight:bold;font-size:14px}
+      .rp .rp-t2{color:#475569;font-size:11px;margin-top:2px}
+      .rp .rp-fecha{color:#475569;font-size:11px}
+      .rp h2{font-size:14px;color:#1e3a8a;margin:14px 0 6px;border-bottom:1px solid #cbd5e1;padding-bottom:3px}
+      .rp h3{font-size:12px;margin:10px 0 4px;color:#1e293b}
+      .rp table.rp-t{width:100%;border-collapse:collapse;margin-bottom:8px;text-align:center}
+      .rp .rp-t th{background:#c8102e;color:#fff;padding:4px 3px;font-size:10px;font-weight:bold}
+      .rp .rp-t td{border-bottom:1px solid #e2e8f0;padding:4px 3px}
+      .rp .rp-t tr:nth-child(even) td{background:#f8fafc}
+      .rp .l{text-align:left}
+      .rp .rp-card{border:1px solid #e2e8f0;border-radius:6px;padding:8px;margin-bottom:10px}
+      .rp .rp-cap{font-weight:bold;margin-bottom:4px}
+      .rp .rp-gr{margin:8px 0 4px;font-size:12px;font-weight:bold}
+      .rp .rp-nota{color:#64748b;font-style:italic}
+      .rp .rp-pb{page-break-before:always}
+      .rp .rp-est td{font-size:10px}
+    </style>`;
+
+    function htmlReporteNiveles(R) {
+      const hoy = new Date().toLocaleDateString("es-PE");
+      const ie = R.ie;
+      let h = ESTILO_REPORTE + `<div class="rp">`;
+      h += `<div class="rp-head"><div><div class="rp-t1">EVALUACIÓN DIAGNÓSTICA DE SALIDA — MATEMÁTICA 2026</div><div class="rp-t2">Refuerzo escolar · Niveles de logro (AD, A, B, C)</div></div><div class="rp-fecha">${hoy}</div></div>`;
+      h += `<h2>1. Resumen general</h2>`;
+      h += `<table class="rp-t"><thead><tr><th>Indicador</th><th>Cantidad</th><th>Porcentaje</th></tr></thead><tbody>` +
+        `<tr><td class="l">Estudiantes registrados</td><td>${ie.registrados}</td><td>100 %</td></tr>` +
+        `<tr><td class="l">Dieron el examen (al menos una respuesta)</td><td>${ie.dieron}</td><td>${p1(ie.dieron, ie.registrados)}</td></tr>` +
+        `<tr><td class="l">Completaron el examen (base de los niveles)</td><td>${ie.completos}</td><td>${p1(ie.completos, ie.registrados)}</td></tr>` +
+        `</tbody></table>`;
+      h += `<div class="rp-card"><div class="rp-cap">Niveles de logro — toda la IE (estudiantes que completaron)</div><canvas id="rpIE" width="700" height="230"></canvas></div>`;
+      h += `<div class="rp-card"><div class="rp-cap">Niveles de logro por grado (%)</div><canvas id="rpGrados" width="700" height="260"></canvas></div>`;
+      h += `<h2>2. Niveles por grado</h2><table class="rp-t"><thead>${cabNiveles("<th>Grado</th>")}</thead><tbody>`;
+      R.grados.forEach(G => h += filaBloque(G.total, `<td><b>${G.g}</b></td>`));
+      h += filaBloque(ie, `<td><b>TOTAL IE</b></td>`) + `</tbody></table>`;
+      h += `<h2>3. Niveles por competencia</h2>`;
+      R.grados.forEach(G => {
+        h += `<div class="rp-gr">${G.g}</div><table class="rp-t"><thead>${cabComp}</thead><tbody>`;
+        G.comps.forEach(c => h += filaComp(c, G.total.comps[c] || { n: 0, AD: 0, A: 0, B: 0, C: 0 }));
+        h += `</tbody></table>`;
+      });
+      R.grados.forEach(G => G.secciones.forEach(S => {
+        h += `<div class="rp-pb"><h2>${G.g} grado — Sección ${escapeHtml(S.sec)}</h2>`;
+        h += `<table class="rp-t"><thead>${cabNiveles("<th>Grado</th><th>Sección</th>")}</thead><tbody>${filaBloque(S, `<td>${G.g}</td><td>${escapeHtml(S.sec)}</td>`)}</tbody></table>`;
+        if (S.completos) {
+          const id = `rpS${REP_DONUTS.length + 1}`;
+          h += `<div class="rp-card"><div class="rp-cap">Niveles de logro — ${G.g} grado, sección ${escapeHtml(S.sec)}</div><canvas id="${id}" width="700" height="230"></canvas></div>`;
+          REP_DONUTS.push({ id, niv: S.niv });
+        } else {
+          h += `<p class="rp-nota">Ningún estudiante ha completado el examen en esta sección.</p>`;
+        }
+        h += `<table class="rp-t"><thead>${cabComp}</thead><tbody>`;
+        G.comps.forEach(c => h += filaComp(c, S.comps[c]));
+        h += `</tbody></table>`;
+        h += `<h3>Estudiantes</h3><table class="rp-t rp-est"><thead><tr><th>N°</th><th class="l">Estudiante</th><th>Estado</th><th>% logro</th><th>Nivel</th>` +
+          G.comps.map(c => `<th>${escapeHtml(nombreCorto(c))}</th>`).join("") + `</tr></thead><tbody>`;
+        S.estudiantes.forEach(e => {
+          h += `<tr><td>${e.n}</td><td class="l">${escapeHtml(e.nombre)}</td><td>${e.estado}</td><td>${e.pct === null ? "—" : e.pct + " %"}</td><td>${nivelHTML(e.nivel)}</td>` +
+            G.comps.map(c => { const x = e.comps[c]; return x ? `<td>${x.pct} % ${nivelHTML(x.nivel)}</td>` : "<td>—</td>"; }).join("") + `</tr>`;
+        });
+        h += `</tbody></table></div>`;
+      }));
+      return h + `</div>`;
+    }
+
+    let REP_DONUTS = [];
+
+    function dibujarGraficosReporte(R) {
+      const out = [];
+      if (typeof Chart === "undefined") return out;
+      const opciones = { animation: false, responsive: false };
+      const ie = R.ie;
+      const elIE = document.getElementById("rpIE");
+      if (elIE) out.push(new Chart(elIE, {
+        type: "doughnut",
+        data: { labels: NIV_ORDEN.map(k => `${NIV_TEXTO[k]}: ${ie.niv[k]} (${p1(ie.niv[k], ie.completos)})`),
+                datasets: [{ data: NIV_ORDEN.map(k => ie.niv[k]), backgroundColor: NIV_ORDEN.map(k => COLORES_NIVEL[k]), borderWidth: 1 }] },
+        options: { ...opciones, plugins: { legend: { position: "right" } } }
+      }));
+      const elG = document.getElementById("rpGrados");
+      if (elG) out.push(new Chart(elG, {
+        type: "bar",
+        data: { labels: R.grados.map(G => G.g),
+                datasets: NIV_ORDEN.map(k => ({ label: NIV_TEXTO[k], backgroundColor: COLORES_NIVEL[k],
+                  data: R.grados.map(G => G.total.completos ? +(G.total.niv[k] / G.total.completos * 100).toFixed(1) : 0) })) },
+        options: { ...opciones, scales: { x: { stacked: true }, y: { stacked: true, min: 0, max: 100 } },
+                   plugins: { legend: { position: "bottom" } } }
+      }));
+      REP_DONUTS.forEach(d => {
+        const el = document.getElementById(d.id);
+        if (!el) return;
+        out.push(new Chart(el, {
+          type: "doughnut",
+          data: { labels: NIV_ORDEN.map(k => `${NIV_TEXTO[k]}: ${d.niv[k]} (${p1(d.niv[k], NIV_ORDEN.reduce((s, x) => s + d.niv[x], 0))})`),
+                  datasets: [{ data: NIV_ORDEN.map(k => d.niv[k]), backgroundColor: NIV_ORDEN.map(k => COLORES_NIVEL[k]), borderWidth: 1 }] },
+          options: { ...opciones, plugins: { legend: { position: "right" } } }
+        }));
+      });
+      return out;
+    }
+
+    async function descargarNivelesPDF(boton) {
+      const txt = boton.textContent;
+      boton.disabled = true; boton.textContent = "Generando…";
+      let cont = null, charts = [];
+      try {
+        if (typeof html2pdf === "undefined") throw new Error("no cargó la librería de PDF (revisa la conexión a internet)");
+        const R = construirReporteNiveles(await leerTodasLasSecciones());
+        if (!R.ie.registrados) { showToast("No hay estudiantes registrados para el reporte.", "error"); return; }
+        REP_DONUTS = [];
+        cont = document.createElement("div");
+        cont.style.cssText = "position:fixed;inset:0;z-index:9999;background:#fff;overflow:auto;";
+        cont.innerHTML = `<div style="position:sticky;top:0;background:#1e293b;color:#fff;padding:10px 16px;font:bold 13px Arial,sans-serif;z-index:2">Generando PDF… no cierres esta ventana</div><div id="repNivCuerpo">${htmlReporteNiveles(R)}</div>`;
+        document.body.appendChild(cont);
+        charts = dibujarGraficosReporte(R);
+        await new Promise(r => setTimeout(r, 300));
+        await html2pdf().set({
+          margin: [10, 8, 12, 8],
+          filename: `Matematica_Reporte_Niveles_${new Date().toISOString().slice(0, 10)}.pdf`,
+          image: { type: "jpeg", quality: 0.95 },
+          html2canvas: { scale: 2, backgroundColor: "#ffffff", useCORS: true },
+          jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+          pagebreak: { mode: ["css", "legacy"], avoid: ["tr", "h2", "h3", ".rp-card"] }
+        }).from(document.getElementById("repNivCuerpo")).save();
+        showToast("PDF descargado", "success");
+      } catch (e) {
+        showToast("No se pudo crear el PDF: " + e.message, "error");
+      } finally {
+        charts.forEach(c => c.destroy());
+        if (cont) cont.remove();
+        boton.disabled = false; boton.textContent = txt;
+      }
+    }
+
+    async function descargarNivelesExcel(boton) {
+      const txt = boton.textContent;
+      boton.disabled = true; boton.textContent = "Generando…";
+      try {
+        const R = construirReporteNiveles(await leerTodasLasSecciones());
+        if (!R.ie.registrados) { showToast("No hay estudiantes registrados para el reporte.", "error"); return; }
+        const ie = R.ie;
+        const enc = ["Registrados", "Dieron examen", "Completaron", "AD", "A", "B", "C", "% AD", "% A", "% B", "% C"];
+        const fila = b => [b.registrados, b.dieron, b.completos, b.niv.AD, b.niv.A, b.niv.B, b.niv.C,
+          numNivel(b.niv.AD, b.completos), numNivel(b.niv.A, b.completos), numNivel(b.niv.B, b.completos), numNivel(b.niv.C, b.completos)];
+        const todosComps = [...new Set(R.grados.flatMap(G => G.comps))];
+        const hojas = [
+          ["Resumen", [["Indicador", "Cantidad", "%"],
+            ["Estudiantes registrados", ie.registrados, 100],
+            ["Dieron el examen (al menos una respuesta)", ie.dieron, numNivel(ie.dieron, ie.registrados)],
+            ["Completaron el examen", ie.completos, numNivel(ie.completos, ie.registrados)],
+            [],
+            ["Nivel de logro", "Cantidad", "% de completos"],
+            ...NIV_ORDEN.map(k => [NIV_TEXTO[k], ie.niv[k], numNivel(ie.niv[k], ie.completos)])]],
+          ["Por grado", [["Grado", ...enc], ...R.grados.map(G => [G.g, ...fila(G.total)]), ["TOTAL IE", ...fila(ie)]]],
+          ["Por sección", [["Grado", "Sección", ...enc], ...R.grados.flatMap(G => G.secciones.map(S => [G.g, S.sec, ...fila(S)]))]],
+          ["Por competencia", [["Grado", "Competencia", "Evaluados", "AD", "A", "B", "C", "% AD", "% A", "% B", "% C"],
+            ...R.grados.flatMap(G => G.comps.map(c => {
+              const v = G.total.comps[c] || { n: 0, AD: 0, A: 0, B: 0, C: 0 };
+              return [G.g, c, v.n, v.AD, v.A, v.B, v.C, numNivel(v.AD, v.n), numNivel(v.A, v.n), numNivel(v.B, v.n), numNivel(v.C, v.n)];
+            }))]],
+          ["Estudiantes", [["Grado", "Sección", "N°", "Estudiante", "Estado", "% logro", "Nivel",
+            ...todosComps.flatMap(c => [`${nombreCorto(c)} · % logro`, `${nombreCorto(c)} · nivel`])],
+            ...R.grados.flatMap(G => G.secciones.flatMap(S => S.estudiantes.map(e => [G.g, S.sec, e.n, e.nombre, e.estado,
+              e.pct ?? "", e.nivel ?? "", ...todosComps.flatMap(c => { const x = e.comps[c]; return x ? [x.pct, x.nivel] : ["", ""]; })])))]]
+        ];
+        const wb = XLSX.utils.book_new();
+        hojas.forEach(([nombre, datos]) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(datos), nombre));
+        XLSX.writeFile(wb, `Matematica_Reporte_Niveles_${new Date().toISOString().slice(0, 10)}.xlsx`);
+        showToast("Excel descargado", "success");
+      } catch (e) {
+        showToast("No se pudo crear el Excel: " + e.message, "error");
+      } finally {
+        boton.disabled = false; boton.textContent = txt;
+      }
     }
 
     // =========================================================================
